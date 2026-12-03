@@ -1,0 +1,24 @@
+{
+  "name": "sc-ffb",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Star Citizen telemetry to MOZA AB6 force feedback",
+  "license": "GPL-3.0-only",
+  "author": "SubliminalsTV",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "engine": "node engine/bridge.cjs",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.5",
+    "electron-updater": "^6.3.9",
+    "koffi": "^3.1.4",
+    "protobufjs": "^7.4.0"
+  },
+  "devDependencies": {
+    "electron": "^43.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

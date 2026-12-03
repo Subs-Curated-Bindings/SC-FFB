@@ -1,0 +1,188 @@
+"use strict";
+// Ship systems: touchdown, landing gear, decoupled mode, damaged thrusters / power plant, overheating, low fuel,
+// boost running dry and quantum travel. Port of systems.py.
+//
+// Seen in the 2026-12-02 recording (LIVE 4.10):
+// - is_landed flips on touchdown. The vertical speed just before it is the sink rate (-5.4 m/s, Avenger, 22:04:46).
+//   Ships spawn already landed at 0 m/s, so a spawn gives no thump.
+// - gear: RETRACTED -> DEPLOYING -> DEPLOYED takes ~3 s, and back the same way.
+// - thr warning: MINOR_ON for tens of seconds to minutes after taking hits = thrusters damaged. MAJOR_ON is NOT
+//   damage: it flashes for 0.1-0.2 s on every engine start (a lamp test), holds through quantum travel (Galaxy
+//   15:45:27), and held 4 min on a Galaxy sitting still with ESP and G-safe off (17:17, no fuel used). Read it as
+//   "thrusters locked". A warning only counts once it has held for 1 s.
+// - boost.critical = reserves under 25%. At 0 the game cuts the boost (engaged goes false).
+// - hydrogen_fuel reads low for a moment while a ship powers up, so low fuel only counts after 3 s of flight-ready.
+// - Quantum travel: see telemetry.cjs (ESP + G-safe off, G exactly 0, speed frozen). Seen once, on a Galaxy. The
+//   qdrv warning only shows the drive is armed (NOMINAL in nav mode) and quantum_fuel always reads 0.
+// NEVER SEEN TO CHANGE, so wired from the schema and untested: ifcs_coupled (decoupled), the cool and pwr warnings.
+// Doors and the ramp are NOT in the LIVE feed (doors.open_state is always UNSPECIFIED), so they cannot be felt.
+const moza = require("./moza.cjs");
+const { clamp, log, Deque } = require("./common.cjs");
+const { S } = require("./telemetry.cjs");
+const { random, fixed, pct, pyMax, pyMin } = require("./py.cjs");
+
+const GEAR = { 1: "retracted", 2: "deploying", 3: "deployed", 4: "retracting" };
+// roughness per warning: [strength at MINOR, strength at MAJOR, period range ms]. Damaged thrusters run lumpy, a
+// damaged power plant surges slowly, heat is a fine fast shimmer. thr MAJOR = thrusters locked, not damage: 0.
+const ROUGH = [["thr", 0.25, 0.0, [35, 90]], ["pwr", 0.2, 0.4, [80, 140]], ["cool", 0.15, 0.35, [18, 28]]];
+
+/** Python sorts the cough tuples (time, strength, duration) element by element. */
+const byTuple = (a, b) => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  return 0;
+};
+
+class Systems {
+  constructor(args, out) {
+    this.args = args; this.out = out;
+    this.ship = null; this.landed = null; this.gear = null; this.coupled = true;
+    this.vsi = new Deque(25);                    // ~0.5 s of vertical speed
+    this.mech_until = 0.0; this.mech_upd = 0.0; this.next_rough = 0.0; this.ready_t = null; this.low = false;
+    this.warn_since = new Map();                 // warning -> when it came on
+    this.felt = new Set();                       // warnings being felt (for the log)
+    this.next_sputter = 0.0; this.boost_was = false; this.coughs = [];
+    this.qt = false; this.last_qdrv = null; this.qt_upd = 0.0; this.qt_t = 0.0;
+  }
+
+  tick(now, live, ready) {
+    const args = this.args, out = this.out;
+    if (!live) {
+      this.ship = null;
+      return;
+    }
+    if (S.ship !== this.ship) { // new ship / back in the seat: take its state as it is
+      this.ship = S.ship; this.landed = S.landed; this.gear = S.gear; this.coupled = S.coupled;
+      this.vsi.clear();
+      this.warn_since.clear();
+    }
+    this.vsi.append(S.vsi);
+    this.ready_t = ready ? this.ready_t || now : null;
+
+    // touchdown: a thump forward and a small rebound, harder the faster you were sinking
+    if (S.landed && !this.landed) {
+      const sink = pyMax(0.0, -pyMin(...this.vsi));
+      log(`touchdown: sinking ${fixed(sink, 1)} m/s`);
+      if (sink > 0.5) {
+        const st = args.landing * clamp(0.35 + sink / 8);
+        out.queue.push([now, st, 90, "y", 1], [now + 0.12, st * 0.4, 70, "y", -1]);
+      }
+    }
+    this.landed = S.landed;
+
+    // landing gear: a motor whirr while it moves, a clunk when it locks
+    if (S.gear !== this.gear && GEAR[S.gear] !== undefined && GEAR[this.gear] !== undefined) {
+      log(`landing gear ${GEAR[S.gear]}`);
+      if (S.gear === 2 || S.gear === 4) {
+        this.mech_until = now + 4.0;
+      } else {
+        this.mech_until = 0.0;
+        out.queue.push([now, args.landing * 0.5, 70, "y", S.gear === 3 ? 1 : -1]);
+      }
+    }
+    this.gear = S.gear;
+    if (now < this.mech_until) {
+      if (now - this.mech_upd >= 0.25 || !out.on.mech) {
+        out.periodic("mech", args.landing * 0.25, 70);
+        this.mech_upd = now;
+        out.on.mech = true;
+      }
+    } else if (out.on.mech) {
+      if (out.fb) out.fb.effect_op(out.fx.mech, moza.OP_STOP);
+      out.on.mech = false;
+    }
+
+    // decoupled (untested): two clicks going decoupled, one coming back; flight.cjs loosens the spring
+    if (S.coupled !== this.coupled) {
+      log(!S.coupled ? "DECOUPLED: looser stick" : "coupled");
+      for (let k = 0; k < (S.coupled ? 1 : 2); k++) out.queue.push([now + k * 0.1, args.landing * 0.4, 45, "x", k ? 1 : -1]);
+    }
+    this.coupled = S.coupled;
+
+    this._rough(now, ready);
+    this._quantum(now);
+  }
+
+  /** Damage / heat roughness, low-fuel sputter and the boost running dry, all on the one 'rough' effect. */
+  _rough(now, ready) {
+    const args = this.args, out = this.out;
+    let mag = 0.0, period = 60;
+    for (const [k, minor, major, [lo, hi]] of ROUGH) {
+      const state = S[k];
+      const level = state.startsWith("MINOR") ? minor : state.startsWith("MAJOR") ? major : 0.0;
+      if (!level) this.warn_since.delete(k);
+      let held = false;
+      if (level) { // MINOR -> MAJOR keeps going
+        if (!this.warn_since.has(k)) this.warn_since.set(k, now);
+        held = now - this.warn_since.get(k) >= 1.0;
+      }
+      const on = !!(ready && held);
+      if (on !== this.felt.has(k)) {
+        log(on ? `${k} warning ${state}: rough` : `${k} warning: smooth again`);
+        if (this.felt.has(k)) this.felt.delete(k); else this.felt.add(k);
+      }
+      if (on && level * args.damage_rough > mag) {
+        mag = level * args.damage_rough;
+        period = random.randint(lo, hi);
+      }
+    }
+    if (mag && now >= this.next_rough) { // a new random lump every ~0.1 s
+      out.periodic("rough", mag * random.uniform(0.5, 1.0), period, { duration: 250 });
+      this.next_rough = now + random.uniform(0.06, 0.16);
+    }
+
+    // low fuel: coughs every few seconds under 10% hydrogen, harder near empty
+    // (a destroyed ship reads 0 while still in the feed, so exactly 0 is not counted)
+    const low = !!(ready && this.ready_t && now - this.ready_t > 3 && S.h2 > 0 && S.h2 < 0.10);
+    if (low !== this.low) {
+      log(low ? `LOW FUEL: ${pct(S.h2)} hydrogen` : "fuel ok");
+      this.low = low;
+    }
+    if (low && now >= this.next_sputter) {
+      const st = args.fuel * (0.3 + 0.5 * (1 - S.h2 / 0.10));
+      this.coughs.push([now, st, 0.09], [now + 0.2, st * 0.6, 0.07]);
+      this.next_sputter = now + random.uniform(2.0, 4.0) * (0.5 + S.h2 / 0.2);
+    }
+    // boost running dry: under 25% it stutters, more often as it empties; when it cuts out, three dying coughs
+    if (S.boost && S.boost_critical && now >= this.next_sputter) {
+      this.coughs.push([now, args.fuel * 0.5, 0.06]);
+      this.next_sputter = now + random.uniform(0.15, 0.5) * (0.3 + S.boost_res / 0.25);
+    }
+    if (this.boost_was && !S.boost && S.boost_res < 0.02) {
+      log("boost ran dry");
+      for (const [dt, f] of [[0, 0.8], [0.18, 0.55], [0.4, 0.3]]) this.coughs.push([now + dt, args.fuel * f, 0.08]);
+    }
+    this.boost_was = S.boost;
+    this.coughs.sort(byTuple);
+    while (this.coughs.length && now >= this.coughs[0][0]) {
+      const [, st, dur] = this.coughs.shift();
+      out.periodic("rough", st, 45, { duration: Math.trunc(dur * 1000) });
+    }
+  }
+
+  /** Quantum travel: a heavy shove back on entry, a low drone while travelling, a lurch forward and
+   *  a fading rumble on exit. The qdrv warning is only logged, to learn its states. */
+  _quantum(now) {
+    const args = this.args, out = this.out;
+    if (S.qdrv !== this.last_qdrv) {
+      log(`quantum drive warning ${S.qdrv} (speed ${fixed(S.speed, 0)} m/s)`);
+      this.last_qdrv = S.qdrv;
+    }
+    const qt = now - S.qt_t < 0.6; // frames come ~5 per second in quantum; flight waits 2 s more
+    if (qt !== this.qt) {
+      this.qt = qt; this.qt_t = now;
+      log(qt ? "QUANTUM TRAVEL" : "quantum travel over");
+      out.queue.push([now, args.quantum * (qt ? 0.9 : 0.7), qt ? 200 : 160, "y", qt ? -1 : 1]);
+    }
+    const t = now - this.qt_t;
+    if ((qt || t < 0.8) && now - this.qt_upd >= 0.25) {
+      const mag = (qt ? pyMax(0.15, 0.6 * (1 - t / 1.5)) : 0.5 * (1 - t / 0.8)) * args.quantum;
+      out.periodic("qt", mag, t < 1.5 ? 40 : 90);
+      out.on.qt = true; this.qt_upd = now;
+    } else if (!qt && t >= 0.8 && out.on.qt) {
+      if (out.fb) out.fb.effect_op(out.fx.qt, moza.OP_STOP);
+      out.on.qt = false;
+    }
+  }
+}
+
+module.exports = { Systems };
