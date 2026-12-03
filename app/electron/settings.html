@@ -14,7 +14,8 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
   main { padding: 18px 20px 90px; }
   h1 { font: 700 20px "Space Grotesk", system-ui, sans-serif; margin: 0 0 4px; color: var(--accent); letter-spacing: .01em; }
-  h2 { font-family: "Space Grotesk", system-ui, sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 22px 0 8px; }
+  h2 { font: 700 15px "Space Grotesk", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .07em; color: var(--accent);
+    margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #524534; }
   p.note { color: var(--dim); margin: 4px 0 0; font-size: 12.5px; }
   code { background: var(--panel); padding: 1px 5px; border-radius: 3px; }
   .row { display: grid; grid-template-columns: 150px 1fr 48px; align-items: center; gap: 10px; padding: 5px 0; }
@@ -51,7 +52,7 @@
 <body>
 <main>
   <h1>SC FFB</h1>
-  <p class="note">Star Citizen telemetry to force feedback on a MOZA AB6. Saving restarts the engine with the new settings.</p>
+  <p class="note">Star Citizen telemetry to force feedback on a <a href="https://subliminal.gg/mysetup#force-feedback" target="_blank" rel="noopener">MOZA AB6</a>. Saving restarts the engine with the new settings.</p>
   <p class="note">The game's telemetry is off by default. To switch it on, run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code>
     once in PowerShell, then restart the RSI Launcher. SC FFB only reads the feed and never changes this setting.</p>
   <p class="note">In MOZA Cockpit: base in Telemetry or Integrated mode, Spring 0, overall strength 100.</p>
@@ -79,7 +80,7 @@
   <h2>Strength of each force</h2>
   <div id="strengths"></div>
   <h2>Other force-feedback bases</h2>
-  <p class="note">SC FFB drives the MOZA AB6 today. Support for other force-feedback bases (VIRPIL, FFBeast and other
+  <p class="note">SC FFB drives the <a href="https://subliminal.gg/mysetup#force-feedback" target="_blank" rel="noopener">MOZA AB6</a> today. Support for other force-feedback bases (VIRPIL, FFBeast and other
     DirectInput bases) is coming. It's open source, so if you own one and want to help, contribute on
     <a href="https://github.com/Subs-Curated-Bindings/SC-FFB" target="_blank" rel="noopener">GitHub</a>.</p>
 

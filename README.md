@@ -1,10 +1,10 @@
 # SC FFB: force feedback for Star Citizen
 
-**Status:** working on the MOZA AB6, and run from source. This is the Python version, tested in real flights. A
+**Status:** working on the [MOZA AB6](https://subliminal.gg/mysetup#force-feedback), and run from source. This is the Python version, tested in real flights. A
 one-click Windows app (Electron, with an installer and automatic updates) is being built from it.
 
 Star Citizen has a built-in telemetry feed: your ship's speed, G load, boost, warnings, weapons and more, sent live to
-your own PC. This bridge reads that feed and turns it into forces on a MOZA AB6 force-feedback flight base.
+your own PC. This bridge reads that feed and turns it into forces on a [MOZA AB6](https://subliminal.gg/mysetup#force-feedback) force-feedback flight base.
 
 It only reads from the game and never sends anything into it. It's a fan project, not affiliated with Cloud Imperium
 Games or MOZA.
@@ -31,7 +31,7 @@ The stick stays limp until your ship powers up. Then:
 
 ## What you need
 
-- Windows 10 or 11, and a **MOZA AB6** flight base. The AB9 is untested.
+- Windows 10 or 11, and a **[MOZA AB6](https://subliminal.gg/mysetup#force-feedback)** flight base. The AB9 is untested.
 - **MOZA Cockpit** running, with the base in **Telemetry** or **Integrated** mode. DirectInput mode ignores the
   bridge.
 - In Cockpit, set **Spring to 0** and overall strength to 100. Cockpit's own spring and damper are always on and add
