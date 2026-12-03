@@ -82,6 +82,11 @@ one generic backend. If you have one, open an issue.
 
 ## Running from source
 
+There are two versions with the same behaviour. Run one or the other, never both: two programs driving the base at
+once is unsafe.
+
+### Python (the tested reference)
+
 Needs Python 3.10 or later.
 
 ```
@@ -89,6 +94,26 @@ python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python bridge.py
 ```
+
+### JavaScript (the Windows app, in `app/`)
+
+Needs Node.js 22 or later.
+
+```
+cd app
+npm install
+node engine/bridge.cjs
+npm start
+npm run dist
+```
+
+- `node engine/bridge.cjs` runs the engine on its own, with the same flags as `bridge.py`. It uses the repo folder
+  for `settings.json`, the schema cache and the MOZA SDK, like the Python version, but logs to `sc-ffb.log`.
+- `npm start` runs the app: a tray icon with Start, Stop, Settings, Open log and Start with Windows. The app keeps
+  its settings, log and SDK download in `%APPDATA%\SC FFB`.
+- `npm run dist` builds the installer in `app/release/`, without MOZA's SDK. It publishes nothing.
+- `--fake` logs every base command instead of sending it, in both the engine and the app.
+- `node app/tools/compare-logs.cjs before.log after.log` compares two replay logs (see `tests/README.md`).
 
 ## Credits
 

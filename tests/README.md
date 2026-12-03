@@ -23,6 +23,10 @@ Do the same with the old version into `tests/before.log`. Then compare:
 1. The event lines in order: IMPACT, DESTROYED, MISSILE, launched, ship, FLIGHT READY. These must match exactly.
 2. The count of `FB` commands per effect number. These match within a few percent.
 
+`node app/tools/compare-logs.cjs tests/before.log tests/after.log` does both checks. The JavaScript engine takes the
+same flags (`node app/engine/bridge.cjs --fake --port 2950 ...`), so a Python log and a JS log compare the same way.
+Start the bridges before the replay when comparing the two languages: then both see the same cold start.
+
 Lines such as G load, thrusters and push are refreshed every 0.25 s, so their exact timing varies from run to run.
 Do not expect an exact diff of the whole log.
 

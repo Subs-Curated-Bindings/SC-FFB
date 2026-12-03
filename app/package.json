@@ -1,14 +1,17 @@
 {
   "name": "sc-ffb",
+  "productName": "SC FFB",
   "version": "0.7.0",
   "private": true,
   "description": "Star Citizen telemetry to MOZA AB6 force feedback",
   "license": "GPL-3.0-only",
   "author": "SubliminalsTV",
+  "repository": "github:Subs-Curated-Bindings/SC-FFB",
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",
     "engine": "node engine/bridge.cjs",
+    "icons": "node tools/make-icons.cjs",
     "dist": "electron-builder --win --publish never"
   },
   "dependencies": {
@@ -20,5 +23,50 @@
   "devDependencies": {
     "electron": "^43.0.0",
     "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "gg.subliminal.sc-ffb",
+    "productName": "SC FFB",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "electron/**/*",
+      "engine/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../weapons.json",
+        "to": "weapons.json"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "asarUnpack": [
+      "**/node_modules/koffi/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "SC FFB"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Subs-Curated-Bindings",
+        "repo": "SC-FFB"
+      }
+    ]
   }
 }

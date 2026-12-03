@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>SC FFB settings</title>
+<style>
+  :root { color-scheme: dark; --bg: #181a20; --panel: #22252d; --line: #333743; --text: #e8e8ee; --dim: #9a9cab; --accent: #ff8c28; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  main { padding: 18px 20px 90px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 22px 0 8px; }
+  p.note { color: var(--dim); margin: 4px 0 0; font-size: 12.5px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 3px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 48px; align-items: center; gap: 10px; padding: 5px 0; }
+  .row.wide { grid-template-columns: 150px 1fr; }
+  .row label { color: var(--text); }
+  .row small { grid-column: 2 / 4; color: var(--dim); margin-top: -4px; font-size: 12px; }
+  .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=number], input[type=text], select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; }
+  input[type=number] { width: 70px; }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a1a1a; font-weight: 600; }
+  #detect-msg { color: var(--accent); min-height: 1.4em; font-size: 12.5px; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 10px; align-items: center; }
+  footer span { color: var(--dim); font-size: 12.5px; margin-left: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SC FFB</h1>
+  <p class="note">Star Citizen telemetry to force feedback on a MOZA AB6. Saving restarts the engine with the new settings.</p>
+  <p class="note">The game's telemetry is off by default. To switch it on, run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code>
+    once in PowerShell, then restart the RSI Launcher. SC FFB only reads the feed and never changes this setting.</p>
+  <p class="note">In MOZA Cockpit: base in Telemetry or Integrated mode, Spring 0, overall strength 100.</p>
+
+  <h2>Overall</h2>
+  <div class="row"><label for="master">Master</label><input type="range" id="master" min="0.05" max="1" step="0.05"><span class="val" id="master-val"></span>
+    <small>Hard ceiling for every force. Start at 0.5 if you're unsure.</small></div>
+
+  <h2>Your stick</h2>
+  <div class="row wide"><label for="stick-x">Left/right flies</label>
+    <select id="stick-x"><option value="roll">Roll (most players)</option><option value="yaw">Yaw</option></select></div>
+  <div class="row wide"><label>Fire buttons</label>
+    <div>
+      <div class="inline">Joystick <input type="number" id="fire-joy" min="0" max="15">
+        Group <input type="number" id="fire-group-button" min="1" max="32"> <button data-detect="fire-group-button">Press your trigger</button></div>
+      <div class="inline" style="margin-top:6px">Fire all <input type="number" id="fire-all-button" min="1" max="32"> <button data-detect="fire-all-button">Press your trigger</button></div>
+      <div id="detect-msg"></div>
+    </div></div>
+  <p class="note">The joystick and buttons Star Citizen fires your guns with. Click a button above, then pull that trigger.</p>
+
+  <h2>Game</h2>
+  <div class="row wide"><label for="game-dir">Game folder</label>
+    <div class="inline"><input type="text" id="game-dir" style="flex:1" placeholder="C:\Program Files\Roberts Space Industries\StarCitizen\LIVE"><button id="browse">Browse</button></div></div>
+
+  <h2>Strength of each force</h2>
+  <div id="strengths"></div>
+</main>
+<footer>
+  <button class="primary" id="save">Save</button>
+  <button id="log">Open log</button>
+  <span id="saved"></span>
+</footer>
+<script src="settings.js"></script>
+</body>
+</html>
