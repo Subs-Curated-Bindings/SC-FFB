@@ -1,0 +1,1546 @@
+{
+ "amrs_aagun_cc_s3": {
+  "alpha": 416,
+  "energy": true,
+  "fire": "single",
+  "name": "PyroBurst Scattergun",
+  "rpm": 40,
+  "size": 3
+ },
+ "amrs_lasercannon_s1": {
+  "alpha": 97.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky III Cannon",
+  "rpm": 150,
+  "size": 1
+ },
+ "amrs_lasercannon_s2": {
+  "alpha": 145.8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky VI Cannon",
+  "rpm": 150,
+  "size": 2
+ },
+ "amrs_lasercannon_s3": {
+  "alpha": 218.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky IX Cannon",
+  "rpm": 150,
+  "size": 3
+ },
+ "amrs_lasercannon_s4": {
+  "alpha": 327.9,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky XII Cannon",
+  "rpm": 150,
+  "size": 4
+ },
+ "amrs_lasercannon_s5": {
+  "alpha": 492.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky XV Cannon",
+  "rpm": 150,
+  "size": 5
+ },
+ "amrs_lasercannon_s6": {
+  "alpha": 738.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Omnisky XVIII Cannon",
+  "rpm": 150,
+  "size": 6
+ },
+ "amrs_scattergun_s3": {
+  "alpha": 396,
+  "energy": true,
+  "fire": "single",
+  "name": "PyroBurst Scattergun",
+  "rpm": 70,
+  "size": 3
+ },
+ "anvl_ballisticgatling_bespoke": {
+  "alpha": 52.7,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Revenant Gatling",
+  "rpm": 1200,
+  "size": 3
+ },
+ "apar_ballisticgatling_s4": {
+  "alpha": 63.3,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Revenant Gatling",
+  "rpm": 1200,
+  "size": 4
+ },
+ "apar_ballisticgatling_s4_lowpoly": {
+  "alpha": 63.3,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Revenant Gatling",
+  "rpm": 1200,
+  "size": 4
+ },
+ "apar_ballisticgatling_s6": {
+  "alpha": 142.4,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Draugar Gatling",
+  "rpm": 1200,
+  "size": 6
+ },
+ "apar_ballisticscattergun_s1": {
+  "alpha": 374.4,
+  "energy": false,
+  "fire": "single",
+  "name": "Havoc Scattergun",
+  "rpm": 60,
+  "size": 1
+ },
+ "apar_ballisticscattergun_s1_shark": {
+  "alpha": 374.4,
+  "energy": false,
+  "fire": "single",
+  "name": "Havoc Scattergun Sharkmouth Edition",
+  "rpm": 60,
+  "size": 1
+ },
+ "apar_ballisticscattergun_s2": {
+  "alpha": 560,
+  "energy": false,
+  "fire": "single",
+  "name": "Hellion\u00a0Scattergun",
+  "rpm": 60,
+  "size": 2
+ },
+ "apar_ballisticscattergun_s2_shark": {
+  "alpha": 560,
+  "energy": false,
+  "fire": "single",
+  "name": "Hellion Scattergun Sharkmouth Edition",
+  "rpm": 60,
+  "size": 2
+ },
+ "apar_ballisticscattergun_s3": {
+  "alpha": 840,
+  "energy": false,
+  "fire": "single",
+  "name": "Predator Scattergun",
+  "rpm": 60,
+  "size": 3
+ },
+ "apar_ballisticscattergun_s3_shark": {
+  "alpha": 840,
+  "energy": false,
+  "fire": "single",
+  "name": "Predator Scattergun Sharkmouth Edition",
+  "rpm": 60,
+  "size": 3
+ },
+ "apar_ballisticscattergun_s6": {
+  "alpha": 355,
+  "energy": false,
+  "fire": "single",
+  "name": "<= PLACEHOLDER =>",
+  "rpm": 60,
+  "size": 1
+ },
+ "apar_massdriver_s2": {
+  "alpha": 525,
+  "energy": false,
+  "fire": "charged",
+  "name": "Strife Mass Driver Cannon",
+  "rpm": 24,
+  "size": 2
+ },
+ "asad_distortionrepeater_s1": {
+  "alpha": 25.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "DR Model-XJ1 Repeater",
+  "rpm": 400,
+  "size": 1
+ },
+ "asad_distortionrepeater_s2": {
+  "alpha": 38.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "DR Model-XJ2 Repeater",
+  "rpm": 400,
+  "size": 2
+ },
+ "asad_distortionrepeater_s3": {
+  "alpha": 57.9,
+  "energy": true,
+  "fire": "sequence",
+  "name": "DR Model-XJ3 Repeater",
+  "rpm": 400,
+  "size": 3
+ },
+ "banu_tachyoncannon_s1": {
+  "alpha": 202.5,
+  "energy": true,
+  "fire": "charged",
+  "name": "Singe Cannon (S1)",
+  "rpm": 60,
+  "size": 1
+ },
+ "banu_tachyoncannon_s2": {
+  "alpha": 472.5,
+  "energy": true,
+  "fire": "charged",
+  "name": "Singe Cannon (S2)",
+  "rpm": 34.3,
+  "size": 2
+ },
+ "banu_tachyoncannon_s3": {
+  "alpha": 1012.5,
+  "energy": true,
+  "fire": "charged",
+  "name": "Singe Cannon (S3)",
+  "rpm": 24,
+  "size": 3
+ },
+ "behr_ballisticcannon_s4": {
+  "alpha": 975,
+  "energy": false,
+  "fire": "sequence",
+  "name": "C-788 Cannon",
+  "rpm": 50,
+  "size": 4
+ },
+ "behr_ballisticcannon_s7_idris": {
+  "alpha": 4000,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Conqueror-7",
+  "rpm": 50,
+  "size": 7
+ },
+ "behr_ballisticcannon_s7_tiburon": {
+  "alpha": 4600,
+  "energy": false,
+  "fire": "sequence",
+  "name": "C-07T Cannon",
+  "rpm": 35,
+  "size": 7
+ },
+ "behr_ballisticcannon_vng_s2": {
+  "alpha": 162,
+  "energy": false,
+  "fire": "sequence",
+  "name": "CVSA Cannon",
+  "rpm": 150,
+  "size": 2
+ },
+ "behr_ballisticgatling_hornet_bespoke": {
+  "alpha": 52.7,
+  "energy": false,
+  "fire": "rapid",
+  "name": "TMSB-5 Gatling",
+  "rpm": 1050,
+  "size": 4
+ },
+ "behr_ballisticgatling_pdc_s1": {
+  "alpha": 18,
+  "energy": false,
+  "fire": "rapid",
+  "name": "MRX \"Torrent\"",
+  "rpm": 1200,
+  "size": 1
+ },
+ "behr_ballisticgatling_s4": {
+  "alpha": 84.4,
+  "energy": false,
+  "fire": "rapid",
+  "name": "AD4B Ballistic Gatling",
+  "rpm": 900,
+  "size": 4
+ },
+ "behr_ballisticgatling_s5": {
+  "alpha": 102.5,
+  "energy": false,
+  "fire": "rapid",
+  "name": "AD5B Ballistic Gatling",
+  "rpm": 900,
+  "size": 5
+ },
+ "behr_ballisticgatling_s6": {
+  "alpha": 189.9,
+  "energy": false,
+  "fire": "rapid",
+  "name": "AD6B Ballistic Gatling",
+  "rpm": 900,
+  "size": 6
+ },
+ "behr_ballisticgatling_s7": {
+  "alpha": 540,
+  "energy": false,
+  "fire": "rapid",
+  "name": "SF7B Gatling",
+  "rpm": 480,
+  "size": 7
+ },
+ "behr_ballisticgatling_s7_collector": {
+  "alpha": 540,
+  "energy": false,
+  "fire": "rapid",
+  "name": "SF7B Gatling",
+  "rpm": 480,
+  "size": 7
+ },
+ "behr_ballisticrepeater_s1": {
+  "alpha": 18,
+  "energy": false,
+  "fire": "sequence",
+  "name": "SW16BR1 \u201cBuzzsaw\u201d Repeater",
+  "rpm": 500,
+  "size": 1
+ },
+ "behr_ballisticrepeater_s2": {
+  "alpha": 24,
+  "energy": false,
+  "fire": "sequence",
+  "name": "SW16BR2 \u201cSawbuck\u201d Repeater",
+  "rpm": 500,
+  "size": 2
+ },
+ "behr_ballisticrepeater_s3": {
+  "alpha": 45,
+  "energy": false,
+  "fire": "sequence",
+  "name": "SW16BR3 \u201cShredder\u201d Repeater",
+  "rpm": 500,
+  "size": 3
+ },
+ "behr_ballisticrepeater_vng_s2": {
+  "alpha": 54,
+  "energy": false,
+  "fire": "sequence",
+  "name": "BRVS Repeater",
+  "rpm": 500,
+  "size": 2
+ },
+ "behr_distortioncannon_vng_s2": {
+  "alpha": 81,
+  "energy": true,
+  "fire": "sequence",
+  "name": "EVSD Cannon",
+  "rpm": 150,
+  "size": 2
+ },
+ "behr_distortionrepeater_vng_s2": {
+  "alpha": 27,
+  "energy": true,
+  "fire": "sequence",
+  "name": "ATVS Repeater",
+  "rpm": 500,
+  "size": 2
+ },
+ "behr_javelinballisticcannon_s7": {
+  "alpha": 2306.3,
+  "energy": false,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 7
+ },
+ "behr_javelinballisticcannon_s7_dummy": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 90,
+  "size": 7
+ },
+ "behr_javelinballisticcannon_s7_lowpoly": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 60,
+  "size": 7
+ },
+ "behr_lasercannon_s1": {
+  "alpha": 182.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M3A Cannon",
+  "rpm": 100,
+  "size": 1
+ },
+ "behr_lasercannon_s1_cleanair": {
+  "alpha": 182.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M3A Cannon Defense Division",
+  "rpm": 100,
+  "size": 1
+ },
+ "behr_lasercannon_s1_mr02": {
+  "alpha": 182.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M3A Cannon Raider Camo",
+  "rpm": 100,
+  "size": 1
+ },
+ "behr_lasercannon_s2": {
+  "alpha": 273.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M4A Cannon",
+  "rpm": 100,
+  "size": 2
+ },
+ "behr_lasercannon_s2_cleanair": {
+  "alpha": 273.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M4A Cannon Defense Division",
+  "rpm": 100,
+  "size": 2
+ },
+ "behr_lasercannon_s2_mr02": {
+  "alpha": 273.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M4A Cannon Raider Camo",
+  "rpm": 100,
+  "size": 2
+ },
+ "behr_lasercannon_s3": {
+  "alpha": 410.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M5A Cannon",
+  "rpm": 100,
+  "size": 3
+ },
+ "behr_lasercannon_s3_cleanair": {
+  "alpha": 410.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M5A Cannon Defense Division",
+  "rpm": 100,
+  "size": 3
+ },
+ "behr_lasercannon_s3_mr02": {
+  "alpha": 410.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M5A Cannon Raider Camo",
+  "rpm": 100,
+  "size": 3
+ },
+ "behr_lasercannon_s4": {
+  "alpha": 615.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M6A Cannon",
+  "rpm": 100,
+  "size": 4
+ },
+ "behr_lasercannon_s5": {
+  "alpha": 921.8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M7A Cannon",
+  "rpm": 100,
+  "size": 5
+ },
+ "behr_lasercannon_s6": {
+  "alpha": 1383.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M8A Cannon",
+  "rpm": 100,
+  "size": 6
+ },
+ "behr_lasercannon_s6_securitynetwork": {
+  "alpha": 1383.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M8A Cannon",
+  "rpm": 100,
+  "size": 6
+ },
+ "behr_lasercannon_s6_turret": {
+  "alpha": 900,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M8A Cannon",
+  "rpm": 120,
+  "size": 6
+ },
+ "behr_lasercannon_s7": {
+  "alpha": 2075.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 7
+ },
+ "behr_lasercannon_s7_idris_m": {
+  "alpha": 6750,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 7
+ },
+ "behr_lasercannon_s7_idris_m_dummy": {
+  "alpha": 0,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 7
+ },
+ "behr_lasercannon_s7_lowpoly": {
+  "alpha": 2075.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 60,
+  "size": 7
+ },
+ "behr_lasercannon_s7_turret": {
+  "alpha": 14040,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 60,
+  "size": 7
+ },
+ "behr_lasercannon_s8": {
+  "alpha": 3113.6,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 8
+ },
+ "behr_lasercannon_s9": {
+  "alpha": 4670.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 100,
+  "size": 9
+ },
+ "behr_lasercannon_s9_lowpoly": {
+  "alpha": 4670.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 60,
+  "size": 9
+ },
+ "behr_lasercannon_sf7e_s7": {
+  "alpha": 5150,
+  "energy": true,
+  "fire": "sequence",
+  "name": "SF7E Cannon",
+  "rpm": 55,
+  "size": 7
+ },
+ "behr_lasercannon_sf7e_s7_collector": {
+  "alpha": 5150,
+  "energy": true,
+  "fire": "sequence",
+  "name": "SF7E Cannon",
+  "rpm": 55,
+  "size": 7
+ },
+ "behr_lasercannon_vng_s2": {
+  "alpha": 273,
+  "energy": true,
+  "fire": "sequence",
+  "name": "MVSA Cannon",
+  "rpm": 100,
+  "size": 2
+ },
+ "behr_laserrepeater_pdc_s1": {
+  "alpha": 10,
+  "energy": true,
+  "fire": "sequence",
+  "name": "M2C \"Swarm\"",
+  "rpm": 1000,
+  "size": 1
+ },
+ "behr_laserrepeater_s10": {
+  "alpha": 25000,
+  "energy": true,
+  "fire": "sequence",
+  "name": "GVSR Repeater",
+  "rpm": 350,
+  "size": 10
+ },
+ "behr_laserrepeater_s10_securitynetwork": {
+  "alpha": 25000,
+  "energy": true,
+  "fire": "sequence",
+  "name": "GVSR Repeater",
+  "rpm": 350,
+  "size": 10
+ },
+ "behr_laserrepeater_s10_securitynetwork_weak": {
+  "alpha": 1705.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "GVSR Repeater",
+  "rpm": 350,
+  "size": 10
+ },
+ "behr_laserrepeater_vng_s2": {
+  "alpha": 99.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "GVSR Repeater",
+  "rpm": 350,
+  "size": 2
+ },
+ "behr_massdriver_s12": {
+  "alpha": 200000,
+  "energy": false,
+  "fire": "sequence",
+  "name": "M9A Cannon",
+  "rpm": 10,
+  "size": 12
+ },
+ "behr_nova_ballisticgatling_s5": {
+  "alpha": 162.5,
+  "energy": false,
+  "fire": "rapid",
+  "name": "NV57 Ballistic Gatling",
+  "rpm": 1200,
+  "size": 5
+ },
+ "bengal_ballisticcannon_s7": {
+  "alpha": 2562.6,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Tarantula GT-870 Mark 3 Cannon",
+  "rpm": 100,
+  "size": 7
+ },
+ "bengal_ballisticcannon_s8": {
+  "alpha": 3844.2,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Tarantula GT-870 Mark 3 Cannon",
+  "rpm": 100,
+  "size": 8
+ },
+ "bengal_ballisticgatling_s6": {
+  "alpha": 189.9,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Revenant Gatling",
+  "rpm": 900,
+  "size": 6
+ },
+ "bengal_turret_ballisticcannon_s8": {
+  "alpha": 18500,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Slayer Cannon",
+  "rpm": 12,
+  "size": 5
+ },
+ "brra_lasercannon_ap_automatedturret": {
+  "alpha": 8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "<= PLACEHOLDER =>",
+  "rpm": 120,
+  "size": 1
+ },
+ "espr_ballisticcannon_s1": {
+  "alpha": 120,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt I Cannon",
+  "rpm": 100,
+  "size": 1
+ },
+ "espr_ballisticcannon_s2": {
+  "alpha": 140,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt II Cannon",
+  "rpm": 100,
+  "size": 2
+ },
+ "espr_ballisticcannon_s3": {
+  "alpha": 225.4,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt III Cannon",
+  "rpm": 100,
+  "size": 3
+ },
+ "espr_ballisticcannon_s4": {
+  "alpha": 610,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt IV Cannon",
+  "rpm": 100,
+  "size": 4
+ },
+ "espr_ballisticcannon_s5": {
+  "alpha": 950,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt V Cannon",
+  "rpm": 100,
+  "size": 5
+ },
+ "espr_ballisticcannon_s6": {
+  "alpha": 1537.2,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Deadbolt VI Cannon",
+  "rpm": 100,
+  "size": 6
+ },
+ "espr_lasercannon_s1": {
+  "alpha": 49.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike I Cannon",
+  "rpm": 250,
+  "size": 1
+ },
+ "espr_lasercannon_s2": {
+  "alpha": 74,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike II Cannon",
+  "rpm": 250,
+  "size": 2
+ },
+ "espr_lasercannon_s3": {
+  "alpha": 110.8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike III Cannon",
+  "rpm": 250,
+  "size": 3
+ },
+ "espr_lasercannon_s4": {
+  "alpha": 166.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike IV Cannon",
+  "rpm": 250,
+  "size": 4
+ },
+ "espr_lasercannon_s5": {
+  "alpha": 248.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike V Cannon",
+  "rpm": 250,
+  "size": 5
+ },
+ "espr_lasercannon_s6": {
+  "alpha": 374.1,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Lightstrike VI Cannon",
+  "rpm": 250,
+  "size": 6
+ },
+ "gats_ballisticcannon_s1": {
+  "alpha": 60.8,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Tarantula GT-870 Mark 1 Cannon",
+  "rpm": 200,
+  "size": 1
+ },
+ "gats_ballisticcannon_s2": {
+  "alpha": 91.3,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Tarantula GT-870 Mark 2 Cannon",
+  "rpm": 200,
+  "size": 2
+ },
+ "gats_ballisticcannon_s3": {
+  "alpha": 136.6,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Tarantula GT-870 Mark 3 Cannon",
+  "rpm": 200,
+  "size": 3
+ },
+ "gats_ballisticgatling_mounted_s1": {
+  "alpha": 7.6,
+  "energy": false,
+  "fire": "rapid",
+  "name": "YellowJacket GT-210 Gatling",
+  "rpm": 1600,
+  "size": 1
+ },
+ "gats_ballisticgatling_mounted_s1_drak_cutlass_steel": {
+  "alpha": 7.6,
+  "energy": false,
+  "fire": "rapid",
+  "name": "YellowJacket GT-210 Gatling",
+  "rpm": 1600,
+  "size": 1
+ },
+ "gats_ballisticgatling_mounted_s1_fakehologram": {
+  "alpha": 7.6,
+  "energy": false,
+  "fire": "rapid",
+  "name": "YellowJacket GT-210 Gatling",
+  "rpm": 1600,
+  "size": 1
+ },
+ "gats_ballisticgatling_mounted_s1_fps_balance": {
+  "alpha": 2.5,
+  "energy": false,
+  "fire": "rapid",
+  "name": "YellowJacket GT-210 Gatling",
+  "rpm": 1600,
+  "size": 1
+ },
+ "gats_ballisticgatling_s1": {
+  "alpha": 7.6,
+  "energy": false,
+  "fire": "rapid",
+  "name": "YellowJacket GT-210 Gatling",
+  "rpm": 1600,
+  "size": 1
+ },
+ "gats_ballisticgatling_s2": {
+  "alpha": 12.7,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Scorpion GT-215 Gatling",
+  "rpm": 1600,
+  "size": 2
+ },
+ "gats_ballisticgatling_s3": {
+  "alpha": 32,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Mantis GT-220 Gatling",
+  "rpm": 1600,
+  "size": 3
+ },
+ "glsn_ballisticgatling_s2": {
+  "alpha": 14,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Deathroll S2 Gatling",
+  "rpm": 1600,
+  "size": 2
+ },
+ "glsn_ballisticgatling_s4": {
+  "alpha": 52,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Breakneck S4 Gatling",
+  "rpm": 1100,
+  "size": 4
+ },
+ "glsn_laserrepeater_s2": {
+  "alpha": 28,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Snapper S2 Repeater",
+  "rpm": 750,
+  "size": 2
+ },
+ "glsn_laserrepeater_s3": {
+  "alpha": 39.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Tormenter S3 Repeater",
+  "rpm": 750,
+  "size": 3
+ },
+ "hrst_laserbeam_bespoke": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "beam",
+  "name": "Exodus-10 Laser Beam",
+  "rpm": 0,
+  "size": 10
+ },
+ "hrst_laserbeam_tiburon": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "beam",
+  "name": "Supremacy-10T Laser Beam",
+  "rpm": 0,
+  "size": 10
+ },
+ "hrst_laserrepeater_s1": {
+  "alpha": 34,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-1 Repeater",
+  "rpm": 350,
+  "size": 1
+ },
+ "hrst_laserrepeater_s2": {
+  "alpha": 55,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-2 Repeater",
+  "rpm": 350,
+  "size": 2
+ },
+ "hrst_laserrepeater_s3": {
+  "alpha": 86,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-3 Repeater",
+  "rpm": 350,
+  "size": 3
+ },
+ "hrst_laserrepeater_s4": {
+  "alpha": 100,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-4 Repeater",
+  "rpm": 350,
+  "size": 4
+ },
+ "hrst_laserrepeater_s4_turret": {
+  "alpha": 150,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-4 Repeater",
+  "rpm": 350,
+  "size": 4
+ },
+ "hrst_laserrepeater_s5": {
+  "alpha": 150,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-5 Repeater",
+  "rpm": 350,
+  "size": 5
+ },
+ "hrst_laserrepeater_s6": {
+  "alpha": 505.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Attrition-6 Repeater",
+  "rpm": 350,
+  "size": 6
+ },
+ "hrst_laserscattergun_s1": {
+  "alpha": 504,
+  "energy": true,
+  "fire": "single",
+  "name": "Dominance-1 Scattergun",
+  "rpm": 50,
+  "size": 1
+ },
+ "hrst_laserscattergun_s2": {
+  "alpha": 792,
+  "energy": true,
+  "fire": "single",
+  "name": "Dominance-2 Scattergun",
+  "rpm": 50,
+  "size": 2
+ },
+ "hrst_laserscattergun_s3": {
+  "alpha": 1116,
+  "energy": true,
+  "fire": "single",
+  "name": "Dominance-3 Scattergun",
+  "rpm": 50,
+  "size": 3
+ },
+ "hrst_nova_ballisticcannon_s5": {
+  "alpha": 32000,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Slayer Cannon",
+  "rpm": 12,
+  "size": 5
+ },
+ "hrst_storm_laserrepeater_s3": {
+  "alpha": 350,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Reign-3 Repeater",
+  "rpm": 350,
+  "size": 3
+ },
+ "jokr_distortioncannon_s1": {
+  "alpha": 81,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Suckerpunch Cannon",
+  "rpm": 100,
+  "size": 1
+ },
+ "jokr_distortioncannon_s2": {
+  "alpha": 121.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Suckerpunch-L Cannon",
+  "rpm": 100,
+  "size": 2
+ },
+ "jokr_distortioncannon_s3": {
+  "alpha": 182.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Suckerpunch-XL Cannon",
+  "rpm": 100,
+  "size": 3
+ },
+ "kbar_ballisticcannon_s1": {
+  "alpha": 48.6,
+  "energy": false,
+  "fire": "sequence",
+  "name": "9-Series Longsword Cannon",
+  "rpm": 250,
+  "size": 1
+ },
+ "kbar_ballisticcannon_s2": {
+  "alpha": 73,
+  "energy": false,
+  "fire": "sequence",
+  "name": "10-Series Greatsword Cannon",
+  "rpm": 250,
+  "size": 2
+ },
+ "kbar_ballisticcannon_s3": {
+  "alpha": 109.3,
+  "energy": false,
+  "fire": "sequence",
+  "name": "11-Series Broadsword Cannon",
+  "rpm": 250,
+  "size": 3
+ },
+ "klwe_laserrepeater_pdc_s2": {
+  "alpha": 26.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-227 Badger Repeater",
+  "rpm": 750,
+  "size": 2
+ },
+ "klwe_laserrepeater_s1": {
+  "alpha": 17.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-117 Bulldog Repeater",
+  "rpm": 750,
+  "size": 1
+ },
+ "klwe_laserrepeater_s1_atls": {
+  "alpha": 11.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-117 Bulldog Repeater",
+  "rpm": 750,
+  "size": 1
+ },
+ "klwe_laserrepeater_s1_atls_ntls": {
+  "alpha": 40,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-999 \"Akuma\" Repeater",
+  "rpm": 150,
+  "size": 1
+ },
+ "klwe_laserrepeater_s1_mr01": {
+  "alpha": 17.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-117 Bulldog \"Hazard-Zone\" Repeater",
+  "rpm": 750,
+  "size": 1
+ },
+ "klwe_laserrepeater_s2": {
+  "alpha": 26.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-227 Badger Repeater",
+  "rpm": 750,
+  "size": 2
+ },
+ "klwe_laserrepeater_s2_mr01": {
+  "alpha": 26.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-227 Badger \"Hazard-Zone\" Repeater",
+  "rpm": 750,
+  "size": 2
+ },
+ "klwe_laserrepeater_s3": {
+  "alpha": 43.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-337 Panther Repeater",
+  "rpm": 750,
+  "size": 3
+ },
+ "klwe_laserrepeater_s3_mr01": {
+  "alpha": 43.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-337 Panther \"Hazard-Zone\" Repeater",
+  "rpm": 750,
+  "size": 3
+ },
+ "klwe_laserrepeater_s4": {
+  "alpha": 65.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-447 Rhino Repeater",
+  "rpm": 750,
+  "size": 4
+ },
+ "klwe_laserrepeater_s4_lowpoly": {
+  "alpha": 65.4,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-447 Rhino Repeater",
+  "rpm": 750,
+  "size": 4
+ },
+ "klwe_laserrepeater_s5": {
+  "alpha": 98.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-557 Galdereen Repeater",
+  "rpm": 750,
+  "size": 5
+ },
+ "klwe_laserrepeater_s5_idris_m": {
+  "alpha": 750,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-557 Galdereen Repeater",
+  "rpm": 750,
+  "size": 5
+ },
+ "klwe_laserrepeater_s5_lowpoly": {
+  "alpha": 98.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-557 Galdereen Repeater",
+  "rpm": 750,
+  "size": 5
+ },
+ "klwe_laserrepeater_s5_turret": {
+  "alpha": 98.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-557 Galdereen Repeater",
+  "rpm": 750,
+  "size": 5
+ },
+ "klwe_laserrepeater_s6": {
+  "alpha": 147.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-667 Mammoth Repeater",
+  "rpm": 750,
+  "size": 6
+ },
+ "klwe_laserrepeater_s6_lowpoly": {
+  "alpha": 147.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "CF-667 Mammoth Repeater",
+  "rpm": 750,
+  "size": 6
+ },
+ "klwe_massdriver_s1": {
+  "alpha": 225,
+  "energy": false,
+  "fire": "charged",
+  "name": "Sledge I Mass Driver Cannon",
+  "rpm": 60,
+  "size": 1
+ },
+ "klwe_massdriver_s10": {
+  "alpha": 288320,
+  "energy": false,
+  "fire": "charged",
+  "name": "Destroyer Mass Driver Cannon",
+  "rpm": 2,
+  "size": 10
+ },
+ "klwe_massdriver_s10_lowpoly": {
+  "alpha": 288320,
+  "energy": false,
+  "fire": "charged",
+  "name": "Destroyer Mass Driver Cannon",
+  "rpm": 2,
+  "size": 10
+ },
+ "klwe_massdriver_s2": {
+  "alpha": 525,
+  "energy": false,
+  "fire": "charged",
+  "name": "Sledge II Mass Driver Cannon",
+  "rpm": 40,
+  "size": 2
+ },
+ "klwe_massdriver_s3": {
+  "alpha": 1125,
+  "energy": false,
+  "fire": "charged",
+  "name": "Sledge III Mass Driver Cannon",
+  "rpm": 24,
+  "size": 3
+ },
+ "krig_ballisticgatling_bespoke_s4": {
+  "alpha": 63,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Relentless L-21 Gatling",
+  "rpm": 950,
+  "size": 4
+ },
+ "krig_ballisticgatling_s2": {
+  "alpha": 22.5,
+  "energy": false,
+  "fire": "rapid",
+  "name": "Tigerstrike T-19P",
+  "rpm": 1200,
+  "size": 2
+ },
+ "krig_lasercannon_s3": {
+  "alpha": 218.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Quarreler Cannon",
+  "rpm": 150,
+  "size": 3
+ },
+ "krig_laserrepeater_bespoke_s2": {
+  "alpha": 30,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Whiptail STR-E2 Repeater",
+  "rpm": 180,
+  "size": 2
+ },
+ "krig_laserrepeater_bespoke_s4": {
+  "alpha": 85,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Axiom L-22 Repeater",
+  "rpm": 750,
+  "size": 4
+ },
+ "kron_lasercannon_s1": {
+  "alpha": 49.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "FL-11 Cannon",
+  "rpm": 250,
+  "size": 1
+ },
+ "kron_lasercannon_s2": {
+  "alpha": 74,
+  "energy": true,
+  "fire": "sequence",
+  "name": "FL-22 Cannon",
+  "rpm": 250,
+  "size": 2
+ },
+ "kron_lasercannon_s3": {
+  "alpha": 110.8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "FL-33 Cannon",
+  "rpm": 250,
+  "size": 3
+ },
+ "mxox_neutroncannon_s1": {
+  "alpha": 101.2,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NN-13 Cannon",
+  "rpm": 150,
+  "size": 1
+ },
+ "mxox_neutroncannon_s2": {
+  "alpha": 152.8,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NN-14 Cannon",
+  "rpm": 150,
+  "size": 2
+ },
+ "mxox_neutroncannon_s3": {
+  "alpha": 220.7,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NN-15 Cannon",
+  "rpm": 150,
+  "size": 3
+ },
+ "mxox_neutronrepeater_s1": {
+  "alpha": 38,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NDB-26 Repeater",
+  "rpm": 500,
+  "size": 1
+ },
+ "mxox_neutronrepeater_s2": {
+  "alpha": 57,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NDB-28 Repeater",
+  "rpm": 500,
+  "size": 2
+ },
+ "mxox_neutronrepeater_s3": {
+  "alpha": 85.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "NDB-30 Repeater",
+  "rpm": 500,
+  "size": 3
+ },
+ "none_laserrepeater_s1": {
+  "alpha": 36,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Ardor-1 Salvaged Repeater",
+  "rpm": 350,
+  "size": 1
+ },
+ "none_laserrepeater_s2": {
+  "alpha": 59,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Ardor-2 Salvaged Repeater",
+  "rpm": 350,
+  "size": 2
+ },
+ "none_laserrepeater_s3": {
+  "alpha": 92,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Ardor-3 Salvaged Repeater",
+  "rpm": 350,
+  "size": 3
+ },
+ "prar_distortionscattergun_s4": {
+  "alpha": 480,
+  "energy": true,
+  "fire": "single",
+  "name": "Salvation Distortion Scattergun",
+  "rpm": 60,
+  "size": 4
+ },
+ "prar_distortionscattergun_s5": {
+  "alpha": 720,
+  "energy": true,
+  "fire": "single",
+  "name": "Absolution Distortion Scattergun",
+  "rpm": 60,
+  "size": 5
+ },
+ "prar_distortionscattergun_s6": {
+  "alpha": 1040,
+  "energy": true,
+  "fire": "single",
+  "name": "Condemnation Distortion Scattergun",
+  "rpm": 60,
+  "size": 6
+ },
+ "rsi_ballisticcannon_s5_meteor_bespoke": {
+  "alpha": 1600,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Leonids Cannon",
+  "rpm": 50,
+  "size": 5
+ },
+ "rsi_bespoke_ballisticcannon_a": {
+  "alpha": 3400,
+  "energy": false,
+  "fire": "sequence",
+  "name": "Maris Cannon",
+  "rpm": 50,
+  "size": 6
+ },
+ "rsi_meteor_laserrepeater_s5": {
+  "alpha": 95,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Echion Repeater",
+  "rpm": 800,
+  "size": 5
+ },
+ "rsi_perseus_ballisticcannon_b_s8": {
+  "alpha": 5400,
+  "energy": false,
+  "fire": "sequence",
+  "name": "RSI Medusa Cannon",
+  "rpm": 50,
+  "size": 8
+ },
+ "toag_lasergatling_s2": {
+  "alpha": 17.1,
+  "energy": true,
+  "fire": "rapid",
+  "name": "Thlilye Laser Gatling",
+  "rpm": 1100,
+  "size": 2
+ },
+ "toag_laserrepeater_s3": {
+  "alpha": 41,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Yeng\u2019tu Repeater",
+  "rpm": 750,
+  "size": 3
+ },
+ "vanduul_laserbeam_s12_tsg": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "beam",
+  "name": "Exodus-10 Laser Beam",
+  "rpm": 0,
+  "size": 10
+ },
+ "vncl_gen2_laserbeam_s9": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "beam",
+  "name": "Vanduul Mauler 'IGNITER' Beam",
+  "rpm": 0,
+  "size": 9
+ },
+ "vncl_gen2_lasercannon_s1": {
+  "alpha": 85,
+  "energy": true,
+  "fire": "sequence",
+  "name": "<= PLACEHOLDER =>",
+  "rpm": 60,
+  "size": 1
+ },
+ "vncl_gen2_laserrepeater_s6": {
+  "alpha": 250,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Vanduul Mauler 'STRIKER' Repeater",
+  "rpm": 750,
+  "size": 6
+ },
+ "vncl_gen2_plasmacannon_s2": {
+  "alpha": 156.9,
+  "energy": true,
+  "fire": "sequence",
+  "name": "<= PLACEHOLDER =>",
+  "rpm": 350,
+  "size": 1
+ },
+ "vncl_gen2_plasmacannon_s4": {
+  "alpha": 185.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "<= PLACEHOLDER =>",
+  "rpm": 100,
+  "size": 1
+ },
+ "vncl_gen2_plasmacannon_s5": {
+  "alpha": 972,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WRATH' Cannon",
+  "rpm": 50,
+  "size": 5
+ },
+ "vncl_gen2_plasmacannon_s8": {
+  "alpha": 4671.3,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Vanduul Mauler 'RAGE' Cannon",
+  "rpm": 60,
+  "size": 8
+ },
+ "vncl_gen2_tachyonbeam_s10": {
+  "alpha": 0,
+  "energy": false,
+  "fire": "beam",
+  "name": "Vanduul Mauler 'ANNIHILATOR' Cannon",
+  "rpm": 0,
+  "size": 10
+ },
+ "vncl_gen2_tachyoncannon_s7": {
+  "alpha": 125,
+  "energy": true,
+  "fire": "sequence",
+  "name": "Vanduul Mauler 'ERADICATOR' Cannon",
+  "rpm": 60,
+  "size": 7
+ },
+ "vncl_lasercannon_s1": {
+  "alpha": 50,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WEAK' Repeater",
+  "rpm": 350,
+  "size": 1
+ },
+ "vncl_lasercannon_s2": {
+  "alpha": 89.1,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WASP' Repeater",
+  "rpm": 350,
+  "size": 2
+ },
+ "vncl_neutroncannon_s5": {
+  "alpha": 567,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WAR' Cannon",
+  "rpm": 200,
+  "size": 5
+ },
+ "vncl_plasmacannon_s2": {
+  "alpha": 273.1,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WHIP' Cannon",
+  "rpm": 100,
+  "size": 2
+ },
+ "vncl_plasmacannon_s3": {
+  "alpha": 526.5,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WARLORD' Cannon",
+  "rpm": 100,
+  "size": 3
+ },
+ "vncl_plasmacannon_s5": {
+  "alpha": 970,
+  "energy": true,
+  "fire": "sequence",
+  "name": "'WRATH' Cannon",
+  "rpm": 50,
+  "size": 5
+ }
+}

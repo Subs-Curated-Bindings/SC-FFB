@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+.venv/
+build/
+dist/
+
+# Logs and test output
+*.log
+*.log.*
+*.out
+tests/*.ev
+
+# Your own settings
+settings.json
+
+# Read from your own game at first run; never shipped (it is CIG's)
+schema/
+telemetry-descriptors.bin
+
+# MOZA's SDK: downloaded from MOZA at first run; never shipped (no redistribution licence)
+vendor/moza/*
+!vendor/moza/README.md
+
+# Recordings of real play sessions: they hold a player's wallet, ship ids and seat names
+tests/replay-*.ndjson
+
+# Stream page built for the channel
+artifact/

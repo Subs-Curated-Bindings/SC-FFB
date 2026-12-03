@@ -1,0 +1,22 @@
+{
+  "_how": "Copy this file to settings.json and change what you like. Strengths are 0 (off) to 1 (full). Any line you delete uses the default. Restart the bridge after a change.",
+
+  "stick-x": "roll",
+  "_stick-x": "What left/right on your stick flies: roll (most players) or yaw.",
+
+  "fire-joy": 1,
+  "fire-group-button": 1,
+  "fire-all-button": 6,
+  "_fire": "The joystick and buttons Star Citizen fires your guns with. Find yours with tools/joybuttons.py: run it and pull the trigger.",
+
+  "game-dir": "C:/Program Files/Roberts Space Industries/StarCitizen/LIVE",
+
+  "master": 1.0,
+  "_master": "Hard ceiling for every force. Start at 0.5 if you're unsure.",
+
+  "spring": 0.3, "aero": 0.4, "aero-damp": 1.0, "g-load": 1.0, "travel": 0.35,
+  "boost": 1.0, "boost-rumble": 0.6, "engine": 0.5, "hum": 0.06, "thrust": 0.35,
+  "hits": 0.3, "missile": 0.4, "missile_hit": 0.9, "crash": 1.0, "launch": 0.5, "flares": 0.5,
+  "guns": 0.8, "cannons": 0.5, "buffet": 0.8,
+  "landing": 0.6, "damage-rough": 0.6, "fuel": 0.6, "quantum": 0.7
+}
