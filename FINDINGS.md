@@ -25,6 +25,11 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 | Inertia | 82% -> 68% | 51% -> 54% | barely anything |
 | Spring CENTRE moved to +/-50% | 1.5% | 0.8% | **ignored**. Every strength, encoding, mode, `Main_DynamicConditionForceBind_*` (360/363), and Cockpit spring 10 or 100. |
 
+- **HidHide blocks the SDK's button reading, not its forces** (2026-12-03, Sub's PC: HidHide hides the sticks from
+  everything but Joystick Gremlin). `Moza_DeviceGetList` still lists the AB6 Base, MHG Grip and MTQ panel and forces
+  work, but every device reports `hidDeviceCount 0` and `Moza_DeviceHidGetList` returns 0 interfaces, so
+  `Moza_DeviceHidGetInputState` has nothing to read. Joystick Gremlin users have to be read through their vJoy
+  device instead. Also: a second SDK process lists NO devices while another one has the base open.
 - **DirectInput mode** ignores SDK effects entirely. Telemetry and Integrated both work.
 - **Cockpit's Spring/Damper/Inertia sliders (params 87/88/89)** are the base's OWN always-on effects, added to ours,
   not a gain on ours. At Spring 100 a 35% push moves the stick only 4%. Sub flies with Spring 0 (the bridge does all
