@@ -70,7 +70,7 @@ const REPO = path.resolve(__dirname, "..", "..");
 // [flag, default, help] for every 0..1 strength, in bridge.py's order
 const STRENGTHS = [
   ["spring", 0.3, "centring spring"], ["aero", 0.4, "stiffer in atmosphere"], ["aero-damp", 1.0, "stick drag in atmosphere"],
-  ["g-load", 1.0, "stick loads up with turning G (1 = reaches 100% at the ship's G max)"], ["travel", 0.35, "centre shift on throttle accel/decel"],
+  ["g-load", 1.0, "stick loads up with turning G (100% = full strength at the ship's G max)"], ["travel", 0.35, "centre shift on throttle accel/decel"],
   ["boost", 1.0, "boost push"], ["boost-rumble", 0.6, "rumble while boosting"],
   ["engine", 0.5, "engine spool-up/down"], ["hum", 0.06, "engine idle hum"],
   ["thrust", 0.35, "thruster rumble"],
