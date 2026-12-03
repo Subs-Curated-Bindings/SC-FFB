@@ -51,6 +51,7 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 | `flight.state.gear` | yes | RETRACTED -> DEPLOYING -> DEPLOYED, ~3 s each way |
 | `vertical_speed_indicator` | yes | -5.4 m/s the frame before an Avenger touchdown |
 | `annunciators.thr` | yes | MINOR_ON for tens of seconds to minutes after hits (damaged). MAJOR_ON = thrusters locked, not damage: 0.1-0.2 s on every engine start (lamp test), and held through quantum travel |
+| `annunciators.misl` | yes | MAJOR = a missile in the air at you (solid). MINOR is assumed to mean "lock" but is NOT verified: on 2026-12-03 it flickered on and off within a second, several times. It may be a plain target lock rather than a missile lock. Struck vs dodged can't always be told: at 13:16:14 Sub was hit, but the warning dropped with no HIT light, no G or acceleration spike and no new damage light (thr was already MINOR). A hit the shields soak leaves no trace on LIVE. 5.0's shield and hull readings should settle it |
 | `boost.reserves` / `boost.critical` | yes | critical = under 25%; at 0 the game cuts the boost |
 | `hydrogen_fuel` | yes | reads low for a moment while a ship powers up, and 0 on a destroyed ship |
 | `radar_altitude` | yes | |
