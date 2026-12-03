@@ -1,4 +1,4 @@
-"""SC telemetry -> MOZA AB6 force feedback (v0.6).
+"""SC FFB: Star Citizen telemetry -> MOZA AB6 force feedback (v0.7).
 
 Effects, each with its own 0..1 strength flag:
   --spring      centring once flight ready (limp before)      --aero         stiffer in air (air pressure)

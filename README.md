@@ -1,4 +1,7 @@
-# sc-moza-ffb: force feedback for Star Citizen on the MOZA AB6
+# SC FFB: force feedback for Star Citizen
+
+**Status:** working on the MOZA AB6, and run from source. This is the Python version, tested in real flights. A
+one-click Windows app (Electron, with an installer and automatic updates) is being built from it.
 
 Star Citizen has a built-in telemetry feed: your ship's speed, G load, boost, warnings, weapons and more, sent live to
 your own PC. This bridge reads that feed and turns it into forces on a MOZA AB6 force-feedback flight base.
@@ -77,7 +80,23 @@ effect, start and stop it, and set a constant push, a vibration, or a spring or 
 in Windows as a standard DirectInput force-feedback joystick (FFBeast, VIRPIL's VPC ATLAS, and others) could share
 one generic backend. If you have one, open an issue.
 
+## Running from source
+
+Needs Python 3.10 or later.
+
+```
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python bridge.py
+```
+
 ## Credits
 
 The MOZA unit conventions were confirmed against
 [torobucks/ACE8FFBMozaDirect](https://github.com/torobucks/ACE8FFBMozaDirect) (MIT).
+
+## Licence
+
+GPL-3.0: use it, change it and share it, but if you share a changed version, share its code too. See `LICENSE`.
+
+Not included, and not covered by this licence: MOZA's SDK (downloaded from MOZA on first run) and Star Citizen's telemetry schema (read from your own copy of the game).
