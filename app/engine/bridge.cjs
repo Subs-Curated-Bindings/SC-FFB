@@ -287,6 +287,7 @@ function run(argv, hooks = {}) {
     }
     log("bridge v0.7 running: " + RUNNING_ORDER.map((k) => `${k} ${pct(args[dest(k)])}`).join(", ")
       + (args.dry ? " (DRY RUN)" : ""));
+    log(`stick: left/right flies ${args.stick_x}; fire buttons joystick ${args.fire_joy}, group ${args.fire_group_button}, all ${args.fire_all_button} (settings: ${args.settings})`);
 
     out = new Out(fb, fx);
     const trigger = new Trigger(args.fire_joy);
