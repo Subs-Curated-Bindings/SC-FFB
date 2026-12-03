@@ -5,12 +5,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>SC FFB settings</title>
 <style>
-  :root { color-scheme: dark; --bg: #181a20; --panel: #22252d; --line: #333743; --text: #e8e8ee; --dim: #9a9cab; --accent: #ff8c28; }
+  /* Matches SC Overlay and subliminal.gg: Material-3 dark surfaces, amber accent, Space Grotesk + Inter. */
+  @font-face { font-family: "Space Grotesk"; font-weight: 500 700; font-display: swap; src: url("fonts/SpaceGrotesk-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("fonts/Inter-latin.woff2") format("woff2"); }
+  :root { color-scheme: dark; --bg: #0d0e0f; --panel: #1b1c1c; --panel-high: #292a2a; --field: #171717; --line: #262626;
+    --text: #e3e2e2; --dim: #d6c4ae; --outline: #9f8e7a; --accent: #ffb231; --on-accent: #452b00; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
   main { padding: 18px 20px 90px; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 22px 0 8px; }
+  h1 { font: 700 20px "Space Grotesk", system-ui, sans-serif; margin: 0 0 4px; color: var(--accent); letter-spacing: .01em; }
+  h2 { font-family: "Space Grotesk", system-ui, sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 22px 0 8px; }
   p.note { color: var(--dim); margin: 4px 0 0; font-size: 12.5px; }
   code { background: var(--panel); padding: 1px 5px; border-radius: 3px; }
   .row { display: grid; grid-template-columns: 150px 1fr 48px; align-items: center; gap: 10px; padding: 5px 0; }
@@ -24,10 +28,24 @@
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
   button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #1a1a1a; font-weight: 600; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
   #detect-msg { color: var(--accent); min-height: 1.4em; font-size: 12.5px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 10px; align-items: center; }
   footer span { color: var(--dim); font-size: 12.5px; margin-left: auto; }
+  a { color: var(--accent); }
+  .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .support { display: flex; align-items: center; gap: 11px; padding: 11px 13px; background: var(--field); border: 1px solid var(--line);
+    border-left-width: 3px; border-radius: 6px; text-decoration: none; transition: background .15s; }
+  .support:hover { background: var(--panel-high); }
+  .support-ico { flex: none; width: 22px; display: grid; place-items: center; font-size: 18px; }
+  .support-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .support-txt b { color: var(--text); font-size: 13px; }
+  .support-txt small { color: var(--dim); font-size: 11.5px; }
+  .support-arrow { flex: none; color: var(--outline); }
+  .support:hover .support-arrow { color: var(--accent); }
+  .fankit { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .fankit img { width: 56px; height: 56px; flex: none; }
+  .fankit div { font-size: 10.5pt; line-height: 1.45; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -52,7 +70,7 @@
       <div class="inline" style="margin-top:6px">Fire all <input type="number" id="fire-all-button" min="1" max="32"> <button data-detect="fire-all-button">Press your trigger</button></div>
       <div id="detect-msg"></div>
     </div></div>
-  <p class="note">The joystick and buttons Star Citizen fires your guns with. Click a button above, then pull that trigger.</p>
+  <p class="note">The joystick and buttons Star Citizen fires your guns with. Click a button above, then pull that trigger and hold it for a second. For fire all, pull it all the way in and hold.</p>
 
   <h2>Game</h2>
   <div class="row wide"><label for="game-dir">Game folder</label>
@@ -60,6 +78,41 @@
 
   <h2>Strength of each force</h2>
   <div id="strengths"></div>
+  <h2>Other force-feedback bases</h2>
+  <p class="note">SC FFB drives the MOZA AB6 today. Support for other force-feedback bases (VIRPIL, FFBeast and other
+    DirectInput bases) is coming. It's open source, so if you own one and want to help, contribute on
+    <a href="https://github.com/Subs-Curated-Bindings/SC-FFB" target="_blank" rel="noopener">GitHub</a>.</p>
+
+  <h2>Support and other projects</h2>
+  <p class="note">SC FFB is free for everyone and supported by those who have the means. If it adds to your Star Citizen flying, here are the ways to back it:</p>
+  <div class="support-grid">
+    <a class="support" href="https://subliminal.gg/#subclub" target="_blank" rel="noopener" style="border-left-color:var(--accent)">
+      <span class="support-ico">👑</span>
+      <span class="support-txt"><b>Join SubClub</b><small>Membership perks and the most direct way to back the channel.</small></span>
+      <span class="support-arrow">↗</span></a>
+    <a class="support" href="https://www.twitch.tv/subs/subliminalstv" target="_blank" rel="noopener" style="border-left-color:#9146FF">
+      <span class="support-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="#9146FF" aria-hidden="true"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg></span>
+      <span class="support-txt"><b>Subscribe on Twitch</b><small>Subscribe or gift subs on the SubliminalsTV stream.</small></span>
+      <span class="support-arrow">↗</span></a>
+    <a class="support" href="https://www.patreon.com/c/SubliminalsTV" target="_blank" rel="noopener" style="border-left-color:#FF424D">
+      <span class="support-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="#FF424D" aria-hidden="true"><path d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z"/></svg></span>
+      <span class="support-txt"><b>Become a Patron</b><small>Monthly support over on Patreon.</small></span>
+      <span class="support-arrow">↗</span></a>
+    <a class="support" href="https://subliminal.gg/projects" target="_blank" rel="noopener" style="border-left-color:#45D0E0">
+      <span class="support-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="#45D0E0" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span>
+      <span class="support-txt"><b>Check out other projects</b><small>SC Overlay, Curated Bindings and more Star Citizen tools.</small></span>
+      <span class="support-arrow">↗</span></a>
+  </div>
+
+  <p class="note" style="margin-top:18px">This app's source is public: view it on
+    <a href="https://github.com/Subs-Curated-Bindings/SC-FFB" target="_blank" rel="noopener">GitHub</a>.</p>
+  <!-- CIG Fan Kit compliance: the Made By The Community logo (unaltered, full opacity) + the required trademark notice
+       at >= 10pt, per the Star Citizen Fan Kit Guidelines. Same block as SC Overlay's settings. -->
+  <div class="fankit">
+    <img src="made-by-community.png" alt="Made By The Community">
+    <div>This is an unofficial Star Citizen fan tool, not affiliated with Cloud Imperium or MOZA.
+      <strong style="color:var(--text)">Star Citizen®, Roberts Space Industries® and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC.</strong></div>
+  </div>
 </main>
 <footer>
   <button class="primary" id="save">Save</button>

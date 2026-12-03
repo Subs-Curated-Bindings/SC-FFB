@@ -139,9 +139,13 @@ function openSettings() {
   }
   settingsWin = new BrowserWindow({
     width: 560, height: 820, title: "SC FFB settings", icon: path.join(ASSETS, "icon.png"),
-    autoHideMenuBar: true, backgroundColor: "#181a20",
+    autoHideMenuBar: true, backgroundColor: "#0d0e0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // Links (GitHub, SubClub, projects) open in the user's browser; the settings window never navigates away.
+  const external = (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); };
+  settingsWin.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
+  settingsWin.webContents.on("will-navigate", (e, url) => { e.preventDefault(); external(url); });
   settingsWin.loadFile(path.join(__dirname, "settings.html"));
   settingsWin.on("closed", () => { settingsWin = null; });
 }
@@ -182,8 +186,11 @@ ipcMain.handle("settings:pick-game-dir", async () => {
 
 ipcMain.handle("settings:open-log", () => shell.openPath(logFile()));
 
-/** "Press your trigger": watches every joystick Windows sees for up to 10 s and returns the first new button press.
- *  Reads only (winmm joyGetPosEx, buttons 1-32), like tools/joybuttons.py. */
+/** "Press your trigger": watches every joystick Windows sees for up to 15 s and returns the button pressed LAST once it
+ *  has been held for HOLD_MS. A two-stage trigger presses the group button on the way in to fire-all (Sub: 1, then 6),
+ *  so the first press can't be the answer: pulling all the way and holding moves the answer to 6, while holding at the
+ *  first stage keeps it at 1. Reads only (winmm joyGetPosEx, buttons 1-32), like tools/joybuttons.py. */
+const HOLD_MS = 1000;
 ipcMain.handle("settings:detect-button", async () => {
   const { winmm } = require("../engine/guns.cjs");
   const { joyGetPosEx } = winmm();
@@ -194,22 +201,26 @@ ipcMain.handle("settings:detect-button", async () => {
   const before = new Map();
   for (let id = 0; id < 16; id++) { const b = read(id); if (b !== null) before.set(id, b); }
   if (!before.size) return { error: "No joysticks found." };
-  const end = Date.now() + 10000;
+  const end = Date.now() + 15000;
+  let latest = null;   // { joy, button, since }: the most recent new press that is still held
   while (Date.now() < end) {
     await new Promise((r) => setTimeout(r, 20));
+    const now = Date.now();
     for (const [id, old] of before) {
       const b = read(id);
       if (b === null) continue;
       const down = (b & ~old) >>> 0;
       if (down) {
-        let button = 1;
-        while (!((down >>> (button - 1)) & 1)) button++;
-        return { joy: id, button };
+        let button = 32;
+        while (!((down >>> (button - 1)) & 1)) button--;   // two at once in one read: take the higher (later stage)
+        latest = { joy: id, button, since: now };
       }
+      if (latest && latest.joy === id && !((b >>> (latest.button - 1)) & 1)) latest = null;   // let go too soon
       before.set(id, b);
     }
+    if (latest && now - latest.since >= HOLD_MS) return { joy: latest.joy, button: latest.button };
   }
-  return { error: "No button press seen in 10 seconds." };
+  return { error: "No button held for a second within 15 seconds." };
 });
 
 // ---- updates ------------------------------------------------------------------------------------------------

@@ -66,7 +66,7 @@ $("browse").addEventListener("click", async () => {
 for (const btn of document.querySelectorAll("[data-detect]")) {
   btn.addEventListener("click", async () => {
     const target = btn.dataset.detect;
-    $("detect-msg").textContent = "Pull the trigger now (10 s)...";
+    $("detect-msg").textContent = "Pull the trigger and hold it for a second (all the way in for fire all)...";
     const r = await window.ffb.detectButton();
     if (r.error) {
       $("detect-msg").textContent = r.error;
