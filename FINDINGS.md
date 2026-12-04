@@ -69,6 +69,13 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 | `quantum_fuel` | never | always 0, even through a jump |
 | `force_feedback` frame | never | not present at all |
 
+**5.0 PTU serves no feed** (2026-12-03, builds 5.0.203.36261 and .46557). With `GRPC_CLIENT_SERVER_ENABLED=true`
+the log says `No Star Engine services started` and nothing listens on 2942; LIVE 4.10 logs `GameTelemetryService
+registered` at the same point. PTU loads a remote `/cvars/environment:PTU/...` config that LIVE doesn't, the likely
+switch. Both exes carry the same flags, including a new `SERVER_GAME_TELEMETRY_ENABLED` (`server.game.telemetry.enabled`,
+"Turning it on starts that server"); setting it as a user env var, and typing it in the console, changed nothing. The
+5.0 schema is unchanged between the two builds. 5.0 telemetry has to wait for CIG to switch it on.
+
 The bridge wires decoupled and the cool / pwr warnings anyway (systems.py). Each logs when it changes, so one
 flight that goes decoupled and overheats will show whether they are real. Doors are not wired: not in the feed.
 
