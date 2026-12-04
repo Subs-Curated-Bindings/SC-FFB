@@ -73,7 +73,9 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 the log says `No Star Engine services started` and nothing listens on 2942; LIVE 4.10 logs `GameTelemetryService
 registered` at the same point. PTU loads a remote `/cvars/environment:PTU/...` config that LIVE doesn't, the likely
 switch. Both exes carry the same flags, including a new `SERVER_GAME_TELEMETRY_ENABLED` (`server.game.telemetry.enabled`,
-"Turning it on starts that server"); setting it as a user env var, and typing it in the console, changed nothing. The
+"Turning it on starts that server"); setting it as a user env var, typing it in the console, and putting `server.game.telemetry.enabled = 1` in
+`user.cfg` changed nothing. The `user.cfg` line IS accepted (listed under `Startup Settings` as `[User CFG ]`, no
+"Not Whitelisted"), and the player's telemetry component still initialises on load-in, but no server ever starts. The
 5.0 schema is unchanged between the two builds. 5.0 telemetry has to wait for CIG to switch it on.
 
 The bridge wires decoupled and the cool / pwr warnings anyway (systems.py). Each logs when it changes, so one
