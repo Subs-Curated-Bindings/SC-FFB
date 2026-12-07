@@ -59,7 +59,8 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "SC FFB"
+      "shortcutName": "SC FFB",
+      "artifactName": "SC-FFB-Setup-${version}.${ext}"
     },
     "publish": [
       {
