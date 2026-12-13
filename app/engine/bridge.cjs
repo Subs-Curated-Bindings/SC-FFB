@@ -16,6 +16,7 @@
 //   --guns        buzz while fast guns fire (real fire rate)    --cannons      one kick per shot for slow guns
 //   --buffet      atmosphere buffet (air density x speed)
 //   --landing     touchdown thump, landing gear whirr + clunk, decoupled clicks
+//   --size-scale  big ships rumble less and slower (thrusters, boost, buffet; ships.json); 0 = off
 //   --damage-rough  rough running while the thruster / power / cooling warnings are on
 //   --fuel        low-fuel coughs, boost stuttering and running dry   --quantum  quantum travel entry / drone / exit
 //   --master      hard ceiling for every force
@@ -85,11 +86,13 @@ const STRENGTHS = [
   ["guns", 0.8, "gun buzz"], ["cannons", 0.5, "cannon kick"], ["buffet", 0.8, "atmosphere buffet"],
   ["landing", 0.6, "touchdown, gear, decoupled"], ["damage-rough", 0.6, "rough running when damaged / hot"],
   ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"],
-  ["g-strain", 0.8, "heartbeat under sustained high G"], ["master", 1.0, "hard ceiling"],
+  ["g-strain", 0.8, "heartbeat under sustained high G"],
+  ["size-scale", 0.0, "big ships rumble less and slower (thrusters, boost, buffet; ships.json); 0 = off"],
+  ["master", 1.0, "hard ceiling"],
 ];
 const RUNNING_ORDER = ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble", "engine", "hum", "thrust",
   "hits", "missile", "crash", "missile_hit", "launch", "flares", "guns", "cannons", "buffet", "landing", "damage-rough",
-  "fuel", "quantum", "g-strain", "master"];
+  "fuel", "quantum", "g-strain", "size-scale", "master"];
 
 const dest = (flag) => flag.replace(/-/g, "_");
 
