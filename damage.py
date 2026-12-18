@@ -107,8 +107,7 @@ class Damage:
             self.acc_h += dh
         self.dmg_now = ds > 0.0005 or dh > 0.00005
         # a missile (or torpedo) strike: the hull loses 5%+ in one frame (notes in damage.cjs)
-        if dh > 0.05 and now - self.strike_t > 1.0:
-            self.strike_t = now
+        if dh > 0.05:
             self._strike(now, f"hull -{dh * 100:.0f}% in one frame")
         if not (self.acc_s or self.acc_h) or now < self.next_jolt:
             return
@@ -137,6 +136,9 @@ class Damage:
     def _strike(self, now, why):
         args, out, fb, fx = self.args, self.out, self.out.fb, self.out.fx
         self.pending = None
+        if now - self.strike_t < 1.0:       # one missile, one shake (hull drop and warning end can both report it)
+            return
+        self.strike_t = now
         log(f"MISSILE STRIKE ({why})")
         axis, sign = random.choice(("x", "y")), random.choice((-1, 1))
         for dt, fade, ms in ((0, 1.0, 220), (.22, .55, 140), (.4, .3, 110)):

@@ -116,10 +116,7 @@ class Damage {
     this.dmg_now = ds > 0.0005 || dh > 0.00005;
     // a missile (or torpedo) strike: the hull loses 5%+ in one frame. Sub's Gladius, 2026-12-18 14:53: -18%, -15%,
     // -13% on three frames in a row with the HIT light dark (the light-based check below called it "dodged")
-    if (dh > 0.05 && now - this.strike_t > 1.0) {
-      this.strike_t = now;
-      this._strike(now, `hull -${fixed(dh * 100, 0)}% in one frame`);
-    }
+    if (dh > 0.05) this._strike(now, `hull -${fixed(dh * 100, 0)}% in one frame`);
     if (!(this.acc_s || this.acc_h) || now < this.next_jolt) return;
     // side: Front pushes the stick back, Back forward; Left/Right on the roll axis (signs not yet checked on a
     // four-face ship). One face (bubble) or a hull hit with no shield drop: a random side.
@@ -147,6 +144,9 @@ class Damage {
   _strike(now, why) {
     const args = this.args, out = this.out, fb = out.fb, fx = out.fx;
     this.pending = null;
+    // one missile, one shake: on 5.0 the hull drop and the warning ending can both report the same strike (15:01:08)
+    if (now - this.strike_t < 1.0) return;
+    this.strike_t = now;
     log(`MISSILE STRIKE (${why})`);
     let axis = random.choice(["x", "y"]), sign = random.choice([-1, 1]);
     for (const [dt, fade, ms] of [[0, 1.0, 220], [0.22, 0.55, 140], [0.4, 0.3, 110]]) {
