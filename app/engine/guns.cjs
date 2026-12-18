@@ -119,7 +119,7 @@ class Guns {
     let firingNames = [];
     // every gun not-ready at once = missile mode (the red button). An empty capacitor does NOT show here: the
     // guns stay ready_to_fire, and LIVE sends no capacitor or pip level (Sub 2026-12-02), so it can't be felt
-    const mm = !!(live && S.shields && S.guns.length && !S.guns.some((g) => g[3]));
+    const mm = !!(live && !S.nav && S.guns.length && !S.guns.some((g) => g[3]));
     if (mm !== this.missile_mode) {
       this.missile_mode = mm;
       log(mm ? "missile mode: trigger launches missiles" : "gun mode");
@@ -147,7 +147,7 @@ class Guns {
         this.launch_t = null;
       }
     }
-    if (live && S.shields && (half || full) && !this.missile_mode) { // shields off = nav mode
+    if (live && !S.nav && (half || full) && !this.missile_mode) { // no guns in nav mode
       const powered = S.guns.filter((g) => g[1]);
       const inGroup = powered.filter((g) => g[2]);
       const group = inGroup.length ? inGroup : powered;

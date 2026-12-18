@@ -7,7 +7,9 @@
 //   single-instance lock;
 // - no local server and no fixed port: the engine is a utility process talking over Electron's message port;
 // - the game's telemetry is only READ, over the one gRPC connection the engine opens. This app never writes the
-//   game's user.cfg or the GRPC_CLIENT_SERVER_ENABLED variable; the settings window only shows how to switch it on;
+//   game's user.cfg or the GRPC_CLIENT_SERVER_ENABLED variable; the settings window only shows how to switch it on.
+//   It never sends game actions, so the game's "Game Telemetry Actions" option can stay off. The 5.0 passphrase
+//   is typed in by the player and kept in settings.json on this PC; it is never logged;
 // - runs as the normal user (no admin), and registers no global hotkeys.
 //
 // Stopping: the engine is asked to stop (it sends stop-all to the base), and killed after 3 s if it has not. A
@@ -63,10 +65,13 @@ function startEngine() {
   lastExit = null;
   const child = utilityProcess.fork(ENGINE, args, { serviceName: "SC FFB engine", stdio: "ignore" });
   engine = child;
+  let askedForPassphrase = false;
   child.on("message", (m) => {
     if (m && m.type === "status") {
       status = m;
       refreshTray();
+      // the game refused the passphrase (or wants one): open the settings once, where it is typed in
+      if (m.auth && !askedForPassphrase) { askedForPassphrase = true; openSettings(); }
     }
   });
   child.on("exit", (code) => {
@@ -101,6 +106,8 @@ function statusText() {
   if (!engine) return lastExit && lastExit !== 0 ? "Stopped (the engine quit: see the log)" : "Stopped";
   if (!status) return "Starting";
   const fake = status.base === "fake" ? " (fake base)" : "";
+  if (status.auth === "missing") return "Telemetry passphrase needed: open Settings";
+  if (status.auth === "wrong") return "Game refused the passphrase: paste the new one in Settings";
   if (status.flying) return "Flying" + fake;
   if (!status.game) return "Waiting for game" + (status.base === "none" ? ", base not found" : "") + fake;
   if (status.base === "connected" || status.base === "fake") return "Base connected" + fake;
@@ -153,7 +160,7 @@ function openSettings() {
 /** Defaults and help text come from the engine's own flag table, so the window cannot drift from the engine. */
 function readSettings() {
   const { STRENGTHS } = require("../engine/bridge.cjs");
-  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "" };
+  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "" };
   for (const [name, def] of STRENGTHS) defaults[name] = def;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* first run: defaults */ }
@@ -164,6 +171,7 @@ function readSettings() {
     values: { ...defaults, ...norm },
     strengths: STRENGTHS.filter(([name]) => name !== "master").map(([name, def, help]) => ({ name, def, help })),
     file: settingsFile(),
+    auth: status && status.auth ? status.auth : "",
   };
 }
 
@@ -174,6 +182,7 @@ ipcMain.handle("settings:save", async (_e, values) => {
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* new file */ }
   const out = { ...saved, ...values };
   if (!out["game-dir"]) delete out["game-dir"];
+  if (!out.passphrase) delete out.passphrase;
   fs.writeFileSync(settingsFile(), JSON.stringify(out, null, 2) + "\n");
   await restartEngine();   // the engine reads settings.json when it starts
   return true;

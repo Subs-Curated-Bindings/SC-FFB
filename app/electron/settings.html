@@ -24,7 +24,7 @@
   .row small { grid-column: 2 / 4; color: var(--dim); margin-top: -4px; font-size: 12px; }
   .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
-  input[type=number], input[type=text], select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; }
+  input[type=number], input[type=text], input[type=password], select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; }
   input[type=number] { width: 70px; }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
@@ -53,8 +53,8 @@
 <main>
   <h1>SC FFB</h1>
   <p class="note">Star Citizen telemetry to force feedback on a <a href="https://subliminal.gg/mysetup#force-feedback" target="_blank" rel="noopener">MOZA AB6</a>. Saving restarts the engine with the new settings.</p>
-  <p class="note">The game's telemetry is off by default. To switch it on, run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code>
-    once in PowerShell, then restart the RSI Launcher. SC FFB only reads the feed and never changes this setting.</p>
+  <p class="note">The game's telemetry is off by default. How to switch it on is under <b>Game</b> below. SC FFB only reads the
+    feed and never changes the game's settings.</p>
   <p class="note">In MOZA Cockpit: base in Telemetry or Integrated mode, Spring 0, overall strength 100.</p>
 
   <h2>Overall</h2>
@@ -75,6 +75,15 @@
   <p class="note">The joystick and buttons Star Citizen fires your guns with. Click a button above, then pull that trigger and hold it for a second. For fire all, pull it all the way in and hold.</p>
 
   <h2>Game</h2>
+  <p class="note"><b>Star Citizen 5.0 and later:</b> in the game, open <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b> and scroll to the
+    end. Set <b>Game Telemetry</b> to <b>Yes</b>, click <b>Game Telemetry Passphrase</b> to copy it, and paste it below.
+    SC FFB doesn't need <b>Game Telemetry Actions</b> (it never sends anything to the game) or <b>Game Telemetry Debug Info</b>: leave them off.
+    If you click <b>Regenerate</b> in the game, paste the new passphrase here again.</p>
+  <p class="note"><b>Star Citizen 4.10:</b> run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code> once in PowerShell, then restart the RSI
+    Launcher. 4.10 has no passphrase.</p>
+  <div class="row wide"><label for="passphrase">Telemetry passphrase</label>
+    <div class="inline"><input type="password" id="passphrase" style="flex:1" maxlength="128" autocomplete="off" spellcheck="false" placeholder="copied from the game's Game Telemetry Passphrase"><button id="show-pass">Show</button></div></div>
+  <div id="auth-msg" style="color:var(--accent);font-size:12.5px;min-height:1.4em"></div>
   <div class="row wide"><label for="game-dir">Game folder</label>
     <div class="inline"><input type="text" id="game-dir" style="flex:1" placeholder="C:\Program Files\Roberts Space Industries\StarCitizen\LIVE"><button id="browse">Browse</button></div></div>
 

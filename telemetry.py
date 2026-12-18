@@ -1,4 +1,10 @@
-"""Reads Star Citizen's telemetry feed (gRPC, 127.0.0.1:2942) into S, the latest state, on a background thread."""
+"""Reads Star Citizen's telemetry feed (gRPC, 127.0.0.1:2942) into S, the latest state, on a background thread.
+
+Star Citizen 5.0 needs a passphrase: every call sends "authorization: Bearer <passphrase>" (4.10 ignores it). On
+UNAUTHENTICATED we stop dialing, as CIG's own client does: the same passphrase again only feeds the game's throttle.
+5.0's schema is 4.10's plus new fields; the 5.0 fields (game, header, master_mode, quantum_travel) replace 4.10
+guesses where present. Notes in app/engine/telemetry.cjs.
+"""
 import collections
 import threading
 import time
@@ -11,6 +17,7 @@ from common import log
 METHOD = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream"
 
 Resp, ANN = None, {}
+QT_TRAVELING = MM_NAV = GS_IN_GAME = -1   # 5.0 enum numbers; -1 on 4.10, which has none
 
 
 def load_schema(data):
@@ -22,6 +29,21 @@ def load_schema(data):
     Resp = message_factory.GetMessageClass(pool.FindMessageTypeByName("sc.game.telemetry.v1.TelemetryStreamResponse"))
     ann = pool.FindMessageTypeByName("sc.game.telemetry.v1.VehicleAnnunciator").fields_by_name["hit"].enum_type
     ANN = {v.number: v.name.replace("ANNUNCIATOR_STATE_", "") for v in ann.values}
+    global QT_TRAVELING, MM_NAV, GS_IN_GAME
+
+    def en(t, name):
+        try:
+            return pool.FindEnumTypeByName(t).values_by_name[name].number
+        except KeyError:
+            return -1
+    QT_TRAVELING = en("sc.game.telemetry.v1.QuantumTravelState", "QUANTUM_TRAVEL_STATE_TRAVELING")
+    MM_NAV = en("sc.game.telemetry.v1.VehicleMasterMode", "VEHICLE_MASTER_MODE_NAVIGATION")
+    GS_IN_GAME = en("sc.game.telemetry.v1.GameState", "GAME_STATE_IN_GAME")
+
+
+def has(msg, name):
+    """HasField that is False, not an error, for a field this game's schema does not have (4.10 vs 5.0)."""
+    return name in msg.DESCRIPTOR.fields_by_name and msg.HasField(name)
 
 
 def in_qt(now):
@@ -46,7 +68,7 @@ class State:
     burn = 0.0            # hydrogen burn rate, fraction of tank per second (smoothed)
     turn = 0.0            # heading rate, deg/s, + = turning right (smoothed)
     vert = 0.0            # vertical acceleration, m/s2 (change of vertical speed)
-    shields = False       # shield generators powered (off in nav mode)
+    nav = False           # NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
     cm = {}               # countermeasure type (1 decoy, 2 noise) -> amount left
     hit = False           # HIT annunciator flashing (taking fire)
     missile = 0           # 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
@@ -65,15 +87,18 @@ class State:
 
 S = State()
 running = True
+auth = ""                  # "missing" / "wrong" once the game refused the passphrase
 fuel_hist = collections.deque(maxlen=10)   # ~0.6 s of (time, hydrogen fuel, heading, vertical speed)
 
 
-def start(port):
-    threading.Thread(target=_reader, args=(port,), daemon=True).start()
+def start(port, passphrase=""):
+    threading.Thread(target=_reader, args=(port, (passphrase or "").strip()), daemon=True).start()
 
 
-def _reader(port):
+def _reader(port, passphrase):
+    global auth
     waiting = False
+    md = (("authorization", f"Bearer {passphrase}"),) if passphrase else None
     while running:
         try:
             ch = grpc.insecure_channel(f"127.0.0.1:{port}")
@@ -82,18 +107,24 @@ def _reader(port):
             if not waiting:                     # said once, not every second while the game is closed
                 log("telemetry: waiting for the game")
                 waiting = True
-            last_raw, same_since = None, 0.0
-            for raw, m in call(None):
+            last_raw, same_since, last_seq = None, 0.0, None
+            for raw, m in call(None, metadata=md):
                 now = time.time()
                 if waiting:
                     log("telemetry: connected")
                     waiting = False
                 S.t = now
-                if raw != last_raw:
-                    last_raw, same_since = raw, now
-                was_frozen, S.frozen = S.frozen, now - same_since > 3.0
+                auth = ""
+                # menus: 4.10 re-sends the last frame byte-for-byte; 5.0 frames always differ, so there a repeated
+                # header.sequence is a re-sent frame and game.menu_open / game.state say it outright
+                seq = m.header.sequence if has(m, "header") else None
+                if (seq != last_seq) if seq is not None else (raw != last_raw):
+                    last_raw, last_seq, same_since = raw, seq, now
+                in_menu = has(m, "game") and (m.game.menu_open or m.game.state not in (0, GS_IN_GAME))
+                was_frozen, S.frozen = S.frozen, now - same_since > 3.0 or in_menu
                 if S.frozen != was_frozen:
-                    log("telemetry: game is repeating one frame (menu?) -> treating as not flying" if S.frozen
+                    log(("telemetry: game menu open -> treating as not flying" if in_menu else
+                         "telemetry: game is repeating one frame (menu?) -> treating as not flying") if S.frozen
                         else "telemetry: live frames again")
                 # health is read even out of the seat: when the ship blows up, the vehicle leaves the feed on the
                 # same frame health hits 0 (C2 into the ground, 2026-12-02 22:47:59)
@@ -109,7 +140,10 @@ def _reader(port):
                     # starts from a standstill (speed frozen at 0) is NOT caught: the Galaxy also sat at 0 for 4 min
                     # with both flags off and no fuel used (17:17), which was not a jump.
                     st = v.flight.settings
-                    if (not st.ifcs_esp.active and not st.ifcs_g_safe.active and ins.g_meter.current == 0.0
+                    if has(v, "quantum_travel"):     # 5.0 says it outright
+                        if v.quantum_travel.state == QT_TRAVELING:
+                            S.qt_t = now
+                    elif (not st.ifcs_esp.active and not st.ifcs_g_safe.active and ins.g_meter.current == 0.0
                             and ins.speed > 1 and ins.speed == S.speed):
                         S.qt_t = now
                     S.ship, S.speed = v.class_name, ins.speed
@@ -126,7 +160,7 @@ def _reader(port):
                     S.cm = {c.type: c.amount for c in m.weapons.countermeasures}
                     S.stagger = m.weapons.settings.staggered_fire
                     S.powerplants, S.engines = v.power.powerplants, v.power.engines
-                    S.shields = v.power.shield_generators
+                    S.nav = v.master_mode.mode == MM_NAV if has(v, "master_mode") else not v.power.shield_generators
                     S.landed = v.flight.state.is_landed
                     S.gear, S.vsi = v.flight.state.gear, ins.vertical_speed_indicator
                     S.coupled = v.flight.settings.ifcs_coupled.active
@@ -145,6 +179,14 @@ def _reader(port):
                     break
             log("telemetry: stream ended")
         except grpc.RpcError as e:
+            if e.code() == grpc.StatusCode.UNAUTHENTICATED:
+                auth = "wrong" if passphrase else "missing"
+                log("telemetry: the game " + ("refused the passphrase (made a new one?). Copy it again" if passphrase
+                    else "wants a passphrase. Copy it") + " from Options > Comms, FOIP, VR & Head Tracking > Game"
+                    " Telemetry Passphrase into settings.json (\"passphrase\")")
+                return
             if e.code() != grpc.StatusCode.UNAVAILABLE:
                 log(f"telemetry: {e.code().name}")
+            if e.code() == grpc.StatusCode.RESOURCE_EXHAUSTED:   # the game's throttle after wrong passphrases
+                time.sleep(1.0)
         time.sleep(1.0)

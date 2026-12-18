@@ -36,7 +36,8 @@
 //   it, so that pull never existed. Pushes are constant forces on top of the spring.
 // - Menus: the game keeps re-sending the LAST flight frame byte-for-byte (Arena Commander menu, 2026-12-02: 1,359
 //   identical frames; the longest identical run while flying was 15). 3 s of identical frames = not flying.
-// - Nav mode: guns still report powered and ready, but shields are off. Shields off = nav = no gun effects.
+// - Nav mode: guns still report powered and ready, but shields are off. Nav = no gun effects (5.0 reports the master
+//   mode itself; 4.10 is read as shield generators off).
 // - Missile mode = every gun reports ready_to_fire false at once (the red button; 23:10:30 and 23:10:33). Damage only
 //   ever knocks out one gun at a time. In missile mode the trigger launches a missile, not the guns.
 // - Firing = the fire buttons on the joystick the game sees (Sub: Gremlin vJoy js2: 1 = group, 6 = all) +
@@ -99,6 +100,7 @@ function parseArgs(argv) {
     "accel-min": { type: "float", def: 4.0, help: "m/s2 of speed change before any pull" },
     "invert-pull": { type: "flag", def: false, help: "swap the forward/back pull direction" },
     port: { type: "int", def: 2942, help: "the game's telemetry port" },
+    passphrase: { type: "str", def: "", help: "Star Citizen 5.0+: the Game Telemetry Passphrase from Options > Comms, FOIP, VR & Head Tracking" },
     "game-dir": { type: "str", def: null, help: "Star Citizen channel folder (default: the LIVE folder in the standard install path)" },
     data: { type: "str", def: REPO, help: "folder for settings.json, the schema cache, the MOZA SDK and the log (default: the repo root)" },
     settings: { type: "str", def: null, help: "settings file (any flag, by its name with - or _) (default: <data>/settings.json)" },
@@ -266,7 +268,7 @@ function run(argv, hooks = {}) {
       return;
     }
     telemetry.state.running = true;
-    telemetry.start(args.port);
+    telemetry.start(args.port, args.passphrase);
     let fb = null, fx = null;
     if (args.fake) {
       const { FakeBase } = require("./fakebase.cjs");
@@ -319,7 +321,7 @@ function run(argv, hooks = {}) {
         flight.tick(now, live, fresh);
         systems.tick(now, live, flight.ready);
         if (hooks.status) {
-          const s = { game: fresh, base: args.fake ? "fake" : args.dry ? "dry" : out.fb ? "connected" : "none", flying: flight.ready };
+          const s = { game: fresh, auth: telemetry.state.auth, base: args.fake ? "fake" : args.dry ? "dry" : out.fb ? "connected" : "none", flying: flight.ready };
           const key = JSON.stringify(s);
           if (key !== lastStatus) { lastStatus = key; hooks.status(s); }
         }

@@ -69,6 +69,39 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 | `quantum_fuel` | never | always 0, even through a jump |
 | `force_feedback` frame | never | not present at all |
 
+## Star Citizen 5.0: CIG's official Telemetry (2026-12-18, PTU 5.0.205.26720, changelist 13461600)
+
+CIG launched Telemetry + StarDeck with a public SDK (`github.com/cig-oss/starcitizen-sdk`, release `sc-5.0.4`;
+docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0.205 the feed is on:
+`GameTelemetryService registered`, `127.0.0.1:2942 [Insecure]`, `New telemetry passphrase made`.
+
+- **Switch:** Options > Comms, FOIP, VR & Head Tracking: **Game Telemetry** Yes. **Game Telemetry Actions** lets apps
+  send game actions (SC FFB doesn't). **Game Telemetry Debug Info** adds `game.debug` (fps, ping, VRAM, server fps,
+  shard), refreshed once a second. **Local Services Access**: Local Only = 127.0.0.1, External = every interface
+  (unencrypted; the docs warn against it on untrusted networks).
+- **Passphrase:** every call sends gRPC metadata `authorization: Bearer <passphrase>`. Without it the game ends the
+  call at once with UNAUTHENTICATED, "Missing or wrong telemetry passphrase" (measured). A burst of wrong ones makes
+  the game refuse every client for up to 1 s (RESOURCE_EXHAUSTED); UNAVAILABLE = no passphrase made yet; Regenerate
+  closes open streams with UNAUTHENTICATED. So v0.7.0, which sends no passphrase, cannot read 5.0.
+- **Schema:** the SDK's `api.proto` / `types.proto` match the descriptors embedded in the 5.0.205 exe field for field.
+  4.10 to 5.0 only ADDS: every field the bridge reads keeps its name and number. New: `header` (sequence,
+  game_time), `game` (state, menu_open, game_mode, debug), `vehicle.state.shields` (level, faces), `.health`,
+  `.master_mode` (NAV/SCM/STEALTH, spooled), `.quantum_travel` (state, spool, calibration, eta, distance),
+  `actor.state` crew role, operator mode, location, contract, CrimeStat, and the TriggerGameAction RPCs.
+  5.0.203 and 5.0.205 schemas are identical. The SDK license allows shipping the protos (Star Citizen only, free,
+  with CIG's license attached), but SC FFB keeps reading them from the player's own exe: exactly the player's build,
+  and no CIG-licensed files inside a GPL app.
+- **Frames** (live, on foot in the pause menu): ~19 per second. Every frame differs (header.sequence goes up, with
+  gaps; 2 repeats in 387), so 4.10's "same bytes for 3 s = menu" test never fires on 5.0. `game.menu_open` was true
+  and `game.state` IN_GAME. The bridge now treats menu_open (or FRONT_END / LOADING) as not flying, and a sequence
+  unchanged for 3 s as a frozen feed; 4.10 frames (no header) still use the byte test.
+- **Replacing 4.10 guesses:** quantum travel = `quantum_travel.state` TRAVELING when the ship reports it (the speed /
+  G heuristic stays for 4.10); NAV mode = `master_mode` NAVIGATION (4.10: shield generators off).
+- **Not seen yet (needs a seat):** the vehicle sub-frame on 5.0, and whether `force_feedback` (per-axis resistance
+  and damping, gunfire, stick_shaker) is filled at all: on 4.10 it never was.
+
+### Before 5.0.205
+
 **5.0 PTU serves no feed** (2026-12-03, builds 5.0.203.36261 and .46557). With `GRPC_CLIENT_SERVER_ENABLED=true`
 the log says `No Star Engine services started` and nothing listens on 2942; LIVE 4.10 logs `GameTelemetryService
 registered` at the same point. PTU loads a remote `/cvars/environment:PTU/...` config that LIVE doesn't, the likely

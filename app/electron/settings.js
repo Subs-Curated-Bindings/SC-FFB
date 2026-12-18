@@ -12,7 +12,7 @@ function slider(id) {
 }
 
 async function load() {
-  const { values, strengths } = await window.ffb.get();
+  const { values, strengths, auth } = await window.ffb.get();
   strengthNames = strengths.map((s) => s.name);
   const box = $("strengths");
   box.textContent = "";
@@ -39,6 +39,9 @@ async function load() {
   $("stick-x").value = values["stick-x"];
   for (const k of ["fire-joy", "fire-group-button", "fire-all-button"]) $(k).value = values[k];
   $("game-dir").value = values["game-dir"] || "";
+  $("passphrase").value = values.passphrase || "";
+  $("auth-msg").textContent = auth === "missing" ? "Star Citizen asked for a passphrase: paste it here and Save."
+    : auth === "wrong" ? "Star Citizen refused this passphrase. Copy it again from the game (did you click Regenerate?) and Save." : "";
 }
 
 function collect() {
@@ -47,6 +50,7 @@ function collect() {
   v["stick-x"] = $("stick-x").value;
   for (const k of ["fire-joy", "fire-group-button", "fire-all-button"]) v[k] = parseInt($(k).value, 10);
   v["game-dir"] = $("game-dir").value.trim();
+  v.passphrase = $("passphrase").value.trim();
   return v;
 }
 
@@ -57,6 +61,12 @@ $("save").addEventListener("click", async () => {
 });
 
 $("log").addEventListener("click", () => window.ffb.openLog());
+
+$("show-pass").addEventListener("click", () => {
+  const p = $("passphrase");
+  p.type = p.type === "password" ? "text" : "password";
+  $("show-pass").textContent = p.type === "password" ? "Show" : "Hide";
+});
 
 $("browse").addEventListener("click", async () => {
   const dir = await window.ffb.pickGameDir();

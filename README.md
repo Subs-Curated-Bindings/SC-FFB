@@ -2,8 +2,8 @@
 
 **Status:** a Windows app for the [MOZA AB6](https://subliminal.gg/mysetup#force-feedback), tested in real flights on
 Star Citizen **LIVE 4.10**. Download it from the [Releases page](https://github.com/Subs-Curated-Bindings/SC-FFB/releases/latest).
-The 5.0 PTU does not send any telemetry yet, so SC FFB can't work there until CIG switches the feed on (see
-`FINDINGS.md`).
+**Star Citizen 5.0** (CIG's official Telemetry, from PTU 5.0.205) needs the next version, which reads 5.0's feed
+with your telemetry passphrase. It connects to the 5.0 PTU; flights on 5.0 are still being tested.
 
 Star Citizen has a built-in telemetry feed: your ship's speed, G load, boost, warnings, weapons and more, sent live to
 your own PC. This bridge reads that feed and turns it into forces on a [MOZA AB6](https://subliminal.gg/mysetup#force-feedback) force-feedback flight base.
@@ -39,12 +39,17 @@ The stick stays limp until your ship powers up. Then:
 - In Cockpit, set **Spring to 0** and overall strength to 100. Cockpit's own spring and damper are always on and add
   to the bridge's forces. At Spring 100 the bridge can barely move the stick. Check these after a firmware update or
   a power cut: they can reset.
-- **Star Citizen's telemetry switched on.** It's off by default. On LIVE 4.10, run this once in PowerShell, then
-  restart the RSI Launcher:
+- **Star Citizen's telemetry switched on.** It's off by default.
+  - **5.0 and later:** in the game, open **Options > Comms, FOIP, VR & Head Tracking** and scroll to the end. Set
+    **Game Telemetry** to **Yes**. Click **Game Telemetry Passphrase** to copy it, and paste it into SC FFB's settings
+    under **Game**. Leave **Local Services Access** on **Local Only**. SC FFB doesn't need **Game Telemetry Actions**
+    (it never sends anything to the game) or **Game Telemetry Debug Info**. If you click **Regenerate** in the game,
+    paste the new passphrase into SC FFB again: the tray says so when the game refuses the old one.
+  - **LIVE 4.10:** run this once in PowerShell, then restart the RSI Launcher. 4.10 has no passphrase.
 
-  ```
-  setx GRPC_CLIENT_SERVER_ENABLED true
-  ```
+    ```
+    setx GRPC_CLIENT_SERVER_ENABLED true
+    ```
 
 ## Install
 
@@ -126,6 +131,14 @@ npm run dist
 - `npm run dist` builds the installer in `app/release/`, without MOZA's SDK. It publishes nothing.
 - `--fake` logs every base command instead of sending it, in both the engine and the app.
 - `node app/tools/compare-logs.cjs before.log after.log` compares two replay logs (see `tests/README.md`).
+
+## Your data
+
+SC FFB reads your game's telemetry on your own PC and turns it into forces on your base. It sends none of it
+anywhere: no accounts, no analytics. It keeps only its settings (your passphrase included) and a log of what it
+did in `%APPDATA%\SC FFB` on your PC; the log never holds the passphrase. Delete that folder to remove everything.
+It goes online for two things only: MOZA's SDK download from MOZA's site, and the update check on this GitHub repo.
+Support and privacy questions: open an [issue](https://github.com/Subs-Curated-Bindings/SC-FFB/issues).
 
 ## Credits
 

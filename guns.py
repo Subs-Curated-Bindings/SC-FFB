@@ -96,7 +96,7 @@ class Guns:
         firing_names = ()
         # every gun not-ready at once = missile mode (the red button). An empty capacitor does NOT show here: the
         # guns stay ready_to_fire, and LIVE sends no capacitor or pip level (Sub 2026-12-02), so it can't be felt
-        mm = bool(live and S.shields and S.guns and not any(g[3] for g in S.guns))
+        mm = bool(live and not S.nav and S.guns and not any(g[3] for g in S.guns))
         if mm != self.missile_mode:
             self.missile_mode = mm
             log("missile mode: trigger launches missiles" if mm else "gun mode")
@@ -119,7 +119,7 @@ class Guns:
                             duration=600)       # start=False style update: fade without restarting the wave
             elif lt >= 0.6:
                 self.launch_t = None
-        if live and S.shields and (half or full) and not self.missile_mode:   # shields off = nav mode
+        if live and not S.nav and (half or full) and not self.missile_mode:   # no guns in nav mode
             powered = [g for g in S.guns if g[1]]
             group = [g for g in powered if g[2]] or powered
             # ready_to_fire false = that gun can't shoot (seen one gun at a time, likely damage): not felt
