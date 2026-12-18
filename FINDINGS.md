@@ -49,6 +49,8 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
   in a missile strike (Gladius: 82 -> 67 -> 54%, light dark; the light-based check logged "missile dodged"). The
   Vanguard blew up near 60% hull and the Gladius near 3%. So on 5.0 hits are felt from these drops, a 5%+ hull drop in
   one frame is a missile strike, and the HIT light is ignored. 4.10 keeps the light.
+- **Decoupled on 5.0** (`flight.settings.ifcs_coupled`): toggles in the feed (Gladius, 2026-12-18 3:32 PM CT); the two
+  clicks + looser stick, wired from the 4.10 schema but never seen before, felt right to Sub. Boost running dry too.
 - **Durations** count from START; a parameter update does not extend them. Refresh + re-START every 250 ms with a
   600 ms lifetime (dead-man switch).
 - Torque readouts (params 95/96) are unreliable for spring/damper; read stick position instead.
