@@ -26,6 +26,7 @@ const stick = { x: 0, y: 0 }, trail = [];
 const pulses = [];                           // { x, y, axis, sign, st, t }
 const ticker = [];                           // { text, t, hot }
 let gShown = 0, rumbleShown = 0;
+let lastBeats = null, beatT = -1e9, strainShown = 0;   // G-strain heartbeat (systems.heart in the engine)
 const HOT = /HIT|STRIKE|IMPACT|DESTROYED|FIRE/;
 
 function connect() {
@@ -33,8 +34,14 @@ function connect() {
   es.onmessage = (e) => {
     frame = JSON.parse(e.data);
     lastFrameAt = performance.now();
-    const f = frame.force;
-    if (f) for (const p of f.pulses) pulses.push({ x: stick.x, y: stick.y, ...p, t: performance.now() });
+    const f = frame.force, h = frame.heart, t = performance.now();
+    if (h) {
+      if (lastBeats !== null && h.beats !== lastBeats) beatT = t;
+      lastBeats = h.beats;
+    }
+    // a heartbeat reaches the stick as two short forward knocks (lub-dub): drawn as the heart, not as hit rings
+    const beating = h && h.bpm !== null && t - beatT < 300;
+    if (f) for (const p of f.pulses) if (!(beating && p.axis === "y" && p.sign > 0)) pulses.push({ x: stick.x, y: stick.y, ...p, t });
     for (const text of frame.events) {
       if (ticker.length && ticker[0].text === text && performance.now() - ticker[0].t < 1500) { ticker[0].t = performance.now(); continue; }
       ticker.unshift({ text, t: performance.now(), hot: HOT.test(text) });
@@ -66,6 +73,19 @@ function arrow(x, y, dx, dy, color, width) {
   ctx.lineTo(x + dx - ux * head - uy * head * 0.55, y + dy - uy * head + ux * head * 0.55);
   ctx.lineTo(x + dx - ux * head + uy * head * 0.55, y + dy - uy * head - ux * head * 0.55);
   ctx.closePath(); ctx.fill();
+}
+
+/** A heart centred on (x, y), about 2 * r wide. */
+function heart(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.8, y - r * 1.25, x, y - r * 0.45);
+  ctx.bezierCurveTo(x + r * 0.8, y - r * 1.25, x + r * 1.5, y - r * 0.1, x, y + r * 0.9);
+  ctx.fill();
+  ctx.shadowBlur = 0;
 }
 
 function panel(x, y, w, h) {
@@ -184,6 +204,43 @@ function draw(now) {
   ctx.fillStyle = DIM;
   ctx.fillText("G", bx + 8, by + bh + 38);
   ctx.textAlign = "left";
+
+  // G strain: red closing in from the edges as it builds; blacked out: the panel goes dark, pulsing with each beat
+  const h = live ? frame.heart : null;
+  strainShown += ((h ? h.strain : 0) - strainShown) * 0.1;
+  const sinceBeat = now - beatT;
+  const thump = Math.exp(-sinceBeat / 110) + 0.6 * Math.exp(-Math.max(0, sinceBeat - 170) / 90) * (sinceBeat > 170 ? 1 : 0);
+  if (strainShown > 0.03 || (h && h.out)) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(14, 14, 392, 382, 10); ctx.clip();
+    const vg = ctx.createRadialGradient(CX, CY, R * 0.35, CX, CY, R * 1.6);
+    vg.addColorStop(0, "rgba(120,0,0,0)");
+    vg.addColorStop(1, `rgba(150,0,0,${Math.min(0.8, strainShown * 0.7 + 0.15 * thump * strainShown)})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(14, 14, 392, 382);
+    if (h && h.out) {
+      ctx.fillStyle = `rgba(0,0,0,${0.82 - 0.12 * thump})`;
+      ctx.fillRect(14, 14, 392, 382);
+      ctx.font = `700 26px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = `rgba(255,90,77,${0.7 + 0.3 * thump})`;
+      ctx.fillText("BLACKED OUT", 210, CY);
+      ctx.textAlign = "left";
+    }
+    ctx.restore();
+  }
+  if (h && (h.bpm !== null || h.out)) {
+    const s = 1 + 0.35 * thump;
+    heart(42, 366, 13 * s, h.out || h.strain > 0.6 ? RED : "#ff7a6b");
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillStyle = TEXT;
+    const bpm = h.bpm !== null ? String(h.bpm) : "--";
+    ctx.fillText(bpm, 62, 368);
+    const w = ctx.measureText(bpm).width;
+    ctx.font = `500 11px ${FONT}`;
+    ctx.fillStyle = DIM;
+    ctx.fillText("BPM", 62 + w + 5, 369);
+  }
 
   // ticker
   const shown = ticker.filter((e) => now - e.t < 6000);

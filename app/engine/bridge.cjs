@@ -304,7 +304,7 @@ function run(argv, hooks = {}) {
     const trigger = new Trigger(args.fire_joy);
     const flight = new Flight(args, out, trigger), guns = new Guns(args, out, trigger);
     const damage = new Damage(args, out), cms = new Countermeasures(args, out), systems = new Systems(args, out);
-    if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, args }));
+    if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, systems, args }));
     let lastShip = null, nextLook = 0.0, lastStatus = null;
 
     const tick = () => {

@@ -151,7 +151,7 @@ function lanAddress() {
 }
 
 /**
- * Starts the overlay server. state() -> { out, trigger, flight, args } at call time. Returns { close() }.
+ * Starts the overlay server. state() -> { out, trigger, flight, systems, args } at call time. Returns { close() }.
  * A port already in use is logged and the bridge keeps running without the overlay.
  */
 function serve(port, state) {
@@ -184,7 +184,8 @@ function serve(port, state) {
   server.listen(port, "0.0.0.0", () => log(`stream overlay: http://${lanAddress()}:${port}/ (OBS browser source)`));
 
   const timer = setInterval(() => {
-    const { out, trigger, flight, args } = state();
+    const { out, trigger, flight, systems, args } = state();
+    const h = systems && systems.heart; // the G-strain heartbeat (systems.cjs), when this engine has it
     const tap = out && out.fb instanceof Tap ? out.fb : null;
     const frame = {
       stick: trigger && trigger.ok ? { x: round3(trigger.x), y: round3(trigger.y) } : null,
@@ -192,6 +193,7 @@ function serve(port, state) {
       g: round3(S.g_impact),
       g_top: S.g_max > 3 ? S.g_max : 15.0,
       flying: !!(flight && flight.ready),
+      heart: h ? { strain: round3(h.strain), bpm: h.bpm == null ? null : Math.round(h.bpm), out: !!h.out, beats: h.beats | 0 } : null,
       base: args && args.fake ? "fake" : out && out.fb ? "connected" : "none",
       events,
     };
