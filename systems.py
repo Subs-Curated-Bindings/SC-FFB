@@ -167,7 +167,7 @@ class Systems:
         self.strain_t = now
         a = S.accel_s / 9.81
         rate = 0 if not ready or S.gsafe or S.g > 25 else \
-            max(0, a - 14) / 16 + max(0, -a - 4) / 8 + max(0, S.g - abs(a) - 13) / 20
+            max(0, a - 12) / 16 + max(0, -a - 4) / 8 + max(0, S.turn_g - 7) / 10
         if self.out_t is not None and now - self.out_t > 5.0:
             self.out_t = None
         if self.out_t is None:
@@ -179,7 +179,7 @@ class Systems:
             self.blacked = False
         on = self.strain > (0.3 if self.straining else 0.5)
         if on != self.straining:
-            log(f"G STRAIN: heartbeat ({S.g:.1f} G, {a:+.1f} G along the flight path)" if on else "G strain eased")
+            log(f"G STRAIN: heartbeat ({S.g:.1f} G: {a:+.1f} along the flight path, {S.turn_g:.1f} turning)" if on else "G strain eased")
             self.straining = on
         if on and now >= self.next_beat:
             k = (self.strain - 0.3) / 0.7

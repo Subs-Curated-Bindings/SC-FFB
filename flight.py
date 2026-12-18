@@ -132,6 +132,7 @@ class Flight:
         raw_g = max(math.hypot(lat, S.vert) / 9.81, S.g - 1 - abs(accel_s) / 9.81) if ready and not qt else 0.0
         self.turn_s += (raw_g - self.turn_s) * 0.4          # ~0.5 s smoothing: raw jumped 0 -> 9.5 -> 0 G within a second
         turn_g = self.turn_s
+        S.turn_g = turn_g                # for the G-strain heartbeat (systems.py)
         dx = abs(self.trigger.x) if args.stick_x == "yaw" else 0.0
         dy = abs(self.trigger.y)
         share_y = dy / (dx + dy) if dx + dy > 0.05 else 1.0

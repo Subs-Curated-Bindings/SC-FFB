@@ -63,6 +63,7 @@ const S = {
   nav: false,           // NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
   gsafe: true,          // G-safe holding (it lets go while boosting, and when the pilot switches it off)
   accel_s: 0.0,         // speed change in m/s2, smoothed, worked out by flight.cjs (+ speeding up)
+  turn_g: 0.0,          // turning G (the flight path bending), smoothed, worked out by flight.cjs
   mm_spooled: null,     // 5.0: false while the ship spools into a new master mode; null on 4.10
   cm: new Map(),        // countermeasure type (1 decoy, 2 noise) -> amount left (Map: keeps the feed's order)
   hit: false,           // HIT annunciator flashing (taking fire)

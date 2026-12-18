@@ -141,6 +141,7 @@ class Flight {
     const rawG = ready && !qt ? pyMax(Math.hypot(lat, S.vert) / 9.81, S.g - 1 - Math.abs(accel_s) / 9.81) : 0.0;
     this.turn_s += (rawG - this.turn_s) * 0.4; // ~0.5 s smoothing: raw jumped 0 -> 9.5 -> 0 G within a second
     const turnG = this.turn_s;
+    S.turn_g = turnG; // for the G-strain heartbeat (systems.cjs)
     const dx = args.stick_x === "yaw" ? Math.abs(this.trigger.x) : 0.0;
     const dy = Math.abs(this.trigger.y);
     const shareY = dx + dy > 0.05 ? dy / (dx + dy) : 1.0;
