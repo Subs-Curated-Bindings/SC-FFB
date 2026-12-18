@@ -77,7 +77,8 @@ for name, default, help_ in [
         ("flares", 0.5, "flare pops / chaff blast"),
         ("guns", 0.8, "gun buzz"), ("cannons", 0.5, "cannon kick"), ("buffet", 0.8, "atmosphere buffet"),
         ("landing", 0.6, "touchdown, gear, decoupled"), ("damage-rough", 0.6, "rough running when damaged / hot"),
-        ("fuel", 0.6, "low fuel + boost running dry"), ("quantum", 0.7, "quantum travel"), ("master", 1.0, "hard ceiling")]:
+        ("fuel", 0.6, "low fuel + boost running dry"), ("quantum", 0.7, "quantum travel"),
+        ("g-strain", 0.8, "heartbeat under sustained high G"), ("master", 1.0, "hard ceiling")]:
     ap.add_argument(f"--{name}", type=float, default=default, help=f"{help_} 0..1 (default {default})")
 ap.add_argument("--fire-joy", type=int, default=1, help="Windows joystick id that carries the fire buttons (Sub: vJoy, SC js2)")
 ap.add_argument("--fire-group-button", type=int, default=1, help="button that fires the active weapon group (half trigger)")
@@ -190,7 +191,7 @@ def main():
                                              ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble",
                                               "engine", "hum", "thrust", "hits", "missile", "crash", "missile_hit", "launch",
                                               "flares", "guns", "cannons", "buffet", "landing", "damage-rough", "fuel",
-                                              "quantum", "master"]) +
+                                              "quantum", "g-strain", "master"]) +
         (" (DRY RUN)" if args.dry else ""))
 
     out = Out(fb, fx)

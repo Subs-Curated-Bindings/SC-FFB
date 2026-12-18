@@ -49,6 +49,7 @@ class Flight {
     if (sp.length > 2 && last[0] - first[0] > 0.1) accel = (last[1] - first[1]) / (last[0] - first[0]);
     this.accel_s += this.accel_t ? (accel - this.accel_s) * pyMin(1.0, (now - this.accel_t) / 0.8) : 0.0;
     this.accel_t = now;
+    S.accel_s = this.accel_s; // for the G-strain heartbeat (systems.cjs)
   }
 
   tick(now, live, fresh) {

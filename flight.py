@@ -48,6 +48,7 @@ class Flight:
             accel = (self.speeds[-1][1] - self.speeds[0][1]) / (self.speeds[-1][0] - self.speeds[0][0])
         self.accel_s += (accel - self.accel_s) * min(1.0, (now - self.accel_t) / 0.8) if self.accel_t else 0.0
         self.accel_t = now
+        S.accel_s = self.accel_s           # for the G-strain heartbeat (systems.py)
 
     def tick(self, now, live, fresh):
         self._engine(now, live)

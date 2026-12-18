@@ -34,6 +34,9 @@ class Systems:
         self.args, self.out = args, out
         self.ship, self.landed, self.gear, self.coupled = None, None, None, True
         self.nav, self.mm_t, self.mm_upd = None, None, 0.0
+        self.strain, self.strain_t, self.next_beat, self.straining = 0.0, None, 0.0, False
+        self.out_t, self.blacked = None, False
+        self.heart = {"strain": 0.0, "bpm": None, "out": False, "beats": 0}   # what the stream overlay shows
         self.vsi = collections.deque(maxlen=25)          # ~0.5 s of vertical speed
         self.mech_until, self.mech_upd, self.next_rough, self.ready_t, self.low = 0.0, 0.0, 0.0, None, False
         self.warn_since = {}                             # warning -> when it came on
@@ -91,6 +94,7 @@ class Systems:
 
         self._rough(now, ready)
         self._quantum(now)
+        self._strain(now, ready)
         if S.mm_spooled is not None:
             self._master_mode(now)
 
@@ -155,6 +159,36 @@ class Systems:
             log(f"{'NAV' if self.nav else 'SCM'} mode ready ({t:.1f} s)")
             out.queue.append((now, args.quantum * 0.3, 90, "y", -1 if self.nav else 1))
             self.mm_t = None
+
+    def _strain(self, now, ready):
+        """G strain: a heartbeat as a blackout comes on (model and numbers in app/engine/systems.cjs)."""
+        args, out = self.args, self.out
+        dt = 0 if self.strain_t is None else min(0.25, now - self.strain_t)
+        self.strain_t = now
+        a = S.accel_s / 9.81
+        rate = 0 if not ready or S.gsafe or S.g > 25 else \
+            max(0, a - 14) / 16 + max(0, -a - 4) / 8 + max(0, S.g - abs(a) - 13) / 20
+        if self.out_t is not None and now - self.out_t > 5.0:
+            self.out_t = None
+        if self.out_t is None:
+            self.strain = clamp(self.strain + (dt * rate if rate > 0 else -dt * 0.1))
+        if self.strain >= 1.0 and self.out_t is None and not self.blacked:
+            log("G-LOC: blacked out (model): heartbeat at full")
+            self.out_t, self.blacked = now, True
+        if self.strain < 0.5:
+            self.blacked = False
+        on = self.strain > (0.3 if self.straining else 0.5)
+        if on != self.straining:
+            log(f"G STRAIN: heartbeat ({S.g:.1f} G, {a:+.1f} G along the flight path)" if on else "G strain eased")
+            self.straining = on
+        if on and now >= self.next_beat:
+            k = (self.strain - 0.3) / 0.7
+            st = args.g_strain * (0.5 + 0.5 * k)
+            out.queue += [(now, st, 100, "y", 1), (now + 0.16, st * 0.75, 80, "y", 1)]
+            self.next_beat = now + 1.1 - 0.6 * k
+            self.heart["beats"] += 1
+        self.heart.update(strain=self.strain, out=self.out_t is not None,
+                          bpm=round(60 / (1.1 - 0.6 * (self.strain - 0.3) / 0.7)) if on else None)
 
     def _quantum(self, now):
         """Quantum travel: a heavy shove back on entry, a low drone while travelling, a lurch forward and

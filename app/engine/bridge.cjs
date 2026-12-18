@@ -80,11 +80,12 @@ const STRENGTHS = [
   ["flares", 0.5, "flare pops / chaff blast"],
   ["guns", 0.8, "gun buzz"], ["cannons", 0.5, "cannon kick"], ["buffet", 0.8, "atmosphere buffet"],
   ["landing", 0.6, "touchdown, gear, decoupled"], ["damage-rough", 0.6, "rough running when damaged / hot"],
-  ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"], ["master", 1.0, "hard ceiling"],
+  ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"],
+  ["g-strain", 0.8, "heartbeat under sustained high G"], ["master", 1.0, "hard ceiling"],
 ];
 const RUNNING_ORDER = ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble", "engine", "hum", "thrust",
   "hits", "missile", "crash", "missile_hit", "launch", "flares", "guns", "cannons", "buffet", "landing", "damage-rough",
-  "fuel", "quantum", "master"];
+  "fuel", "quantum", "g-strain", "master"];
 
 const dest = (flag) => flag.replace(/-/g, "_");
 
