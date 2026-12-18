@@ -5,7 +5,9 @@
 // Living next to SC Overlay on the same PC:
 // - its own appId (gg.subliminal.sc-ffb), productName and userData folder (%APPDATA%\SC FFB), and its own
 //   single-instance lock;
-// - no local server and no fixed port: the engine is a utility process talking over Electron's message port;
+// - no local server by default: the engine is a utility process talking over Electron's message port. The one
+//   exception is the opt-in stream overlay (Settings > Stream overlay, default off), a read-only page + feed on
+//   the LAN for an OBS browser source (engine/overlay.cjs);
 // - the game's telemetry is only READ, over the one gRPC connection the engine opens. This app never writes the
 //   game's user.cfg or the GRPC_CLIENT_SERVER_ENABLED variable; the settings window only shows how to switch it on.
 //   It never sends game actions, so the game's "Game Telemetry Actions" option can stay off. The 5.0 passphrase
@@ -160,7 +162,8 @@ function openSettings() {
 /** Defaults and help text come from the engine's own flag table, so the window cannot drift from the engine. */
 function readSettings() {
   const { STRENGTHS } = require("../engine/bridge.cjs");
-  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "" };
+  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "",
+    overlay: false, "overlay-port": 2943 };
   for (const [name, def] of STRENGTHS) defaults[name] = def;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* first run: defaults */ }
@@ -172,6 +175,7 @@ function readSettings() {
     strengths: STRENGTHS.filter(([name]) => name !== "master").map(([name, def, help]) => ({ name, def, help })),
     file: settingsFile(),
     auth: status && status.auth ? status.auth : "",
+    lan: require("../engine/overlay.cjs").lanAddress(),
   };
 }
 

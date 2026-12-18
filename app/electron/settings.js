@@ -2,7 +2,11 @@
 // Settings window: edits settings.json (same keys as settings.example.json) through the preload's window.ffb.
 const $ = (id) => document.getElementById(id);
 const pct = (v) => `${Math.round(v * 100)}%`;
-let strengthNames = [];
+let strengthNames = [], lanAddress = "127.0.0.1";
+
+function overlayUrl() {
+  $("overlay-url").textContent = `http://${lanAddress}:${parseInt($("overlay-port").value, 10) || 2943}/`;
+}
 
 function slider(id) {
   const input = $(id), out = $(`${id}-val`);
@@ -12,7 +16,8 @@ function slider(id) {
 }
 
 async function load() {
-  const { values, strengths, auth } = await window.ffb.get();
+  const { values, strengths, auth, lan } = await window.ffb.get();
+  lanAddress = lan;
   strengthNames = strengths.map((s) => s.name);
   const box = $("strengths");
   box.textContent = "";
@@ -40,6 +45,9 @@ async function load() {
   for (const k of ["fire-joy", "fire-group-button", "fire-all-button"]) $(k).value = values[k];
   $("game-dir").value = values["game-dir"] || "";
   $("passphrase").value = values.passphrase || "";
+  $("overlay").checked = !!values.overlay;
+  $("overlay-port").value = values["overlay-port"];
+  overlayUrl();
   $("auth-msg").textContent = auth === "missing" ? "Star Citizen asked for a passphrase: paste it here and Save."
     : auth === "wrong" ? "Star Citizen refused this passphrase. Copy it again from the game (did you click Regenerate?) and Save." : "";
 }
@@ -51,6 +59,8 @@ function collect() {
   for (const k of ["fire-joy", "fire-group-button", "fire-all-button"]) v[k] = parseInt($(k).value, 10);
   v["game-dir"] = $("game-dir").value.trim();
   v.passphrase = $("passphrase").value.trim();
+  v.overlay = $("overlay").checked;
+  v["overlay-port"] = parseInt($("overlay-port").value, 10) || 2943;
   return v;
 }
 
@@ -59,6 +69,8 @@ $("save").addEventListener("click", async () => {
   await window.ffb.save(collect());
   $("saved").textContent = "Saved. The engine restarted with these settings.";
 });
+
+$("overlay-port").addEventListener("input", overlayUrl);
 
 $("log").addEventListener("click", () => window.ffb.openLog());
 

@@ -74,6 +74,19 @@ Every force has its own strength, from off to full, in the settings window. **Ma
 everything; start at 50% if you're unsure. Saving restarts the engine with the new settings. The installed app keeps
 its settings, log and the MOZA SDK in `%APPDATA%\SC FFB`.
 
+### Stream overlay
+
+For streamers: an OBS browser source that shows chat what the stick is doing. A dot shows where your stick is (the
+joystick the game sees, so after any Joystick Gremlin curves), an arrow shows the push SC FFB is giving it, a ring
+shows how stiff the centering is, and hits flash as red rings. There's also a G meter and a short list of events
+(TAKING FIRE, MISSILE STRIKE, BOOST, ...). The background is transparent.
+
+Switch it on under **Stream overlay** in the settings and Save. SC FFB then serves the overlay on your local network,
+by default on port 2943. In OBS, add a **Browser** source with the URL the settings window shows (for example
+`http://192.168.1.10:2943/`), about 420 x 520. If OBS runs on a second PC, Windows asks once to allow SC FFB on
+private networks: allow it. The overlay is read-only and only carries the stick position, the forces and those
+event names: never your passphrase, name, location or anything else from the game.
+
 ## How it works, and what we learned
 
 - `telemetry.py` reads the feed. `schema.py` reads the feed's schema out of your `StarCitizen.exe`.
@@ -138,7 +151,8 @@ npm run dist
 SC FFB reads your game's telemetry on your own PC and turns it into forces on your base. It sends none of it
 anywhere: no accounts, no analytics. It keeps only its settings (your passphrase included) and a log of what it
 did in `%APPDATA%\SC FFB` on your PC; the log never holds the passphrase. Delete that folder to remove everything.
-It goes online for two things only: MOZA's SDK download from MOZA's site, and the update check on this GitHub repo.
+If you switch on the stream overlay, it also serves the stick position and forces (nothing else) on your local
+network. It goes online for two things only: MOZA's SDK download from MOZA's site, and the update check on this GitHub repo.
 Support and privacy questions: open an [issue](https://github.com/Subs-Curated-Bindings/SC-FFB/issues).
 
 ## Credits

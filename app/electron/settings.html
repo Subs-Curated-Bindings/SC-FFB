@@ -87,6 +87,14 @@
   <div class="row wide"><label for="game-dir">Game folder</label>
     <div class="inline"><input type="text" id="game-dir" style="flex:1" placeholder="C:\Program Files\Roberts Space Industries\StarCitizen\LIVE"><button id="browse">Browse</button></div></div>
 
+  <h2>Stream overlay</h2>
+  <p class="note">For streamers: a browser source that shows chat your stick moving and the forces SC FFB pushes into it
+    (jolts, spring, G load, a short event list). Off by default. When on, SC FFB serves it on your local network.
+    Windows may ask once to allow SC FFB on private networks. The overlay never shows your passphrase, name or location.</p>
+  <div class="row wide"><label for="overlay">Overlay</label>
+    <div class="inline"><input type="checkbox" id="overlay"> On, port <input type="number" id="overlay-port" min="1024" max="65535"></div></div>
+  <p class="note">In OBS, add a Browser source with this URL (about 420 x 520): <code id="overlay-url"></code></p>
+
   <h2>Strength of each force</h2>
   <div id="strengths"></div>
   <h2>Other force-feedback bases</h2>

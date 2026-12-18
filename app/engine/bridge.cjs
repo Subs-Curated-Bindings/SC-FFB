@@ -19,6 +19,7 @@
 //   --damage-rough  rough running while the thruster / power / cooling warnings are on
 //   --fuel        low-fuel coughs, boost stuttering and running dry   --quantum  quantum travel entry / drone / exit
 //   --master      hard ceiling for every force
+//   --overlay     stream overlay: a page + live feed of the stick and its forces for OBS (port --overlay-port)
 //
 // usage: node engine/bridge.cjs [flags] [--dry] [--fake] [--data <dir>]
 //   Stop with Ctrl+C or by killing it: forces end within 0.6 s.
@@ -54,6 +55,7 @@ const fs = require("fs");
 const path = require("path");
 
 const moza = require("./moza.cjs");
+const overlay = require("./overlay.cjs");
 const schema = require("./schema.cjs");
 const sdkFetch = require("./sdk_fetch.cjs");
 const telemetry = require("./telemetry.cjs");
@@ -108,6 +110,8 @@ function parseArgs(argv) {
     dry: { type: "flag", def: false, help: "read telemetry and log decisions, send nothing to the base" },
     fake: { type: "flag", def: false, help: "test: log every base command instead of sending it" },
     log: { type: "str", def: null, help: "log file (tests write their own) (default: <data>/sc-ffb.log)" },
+    overlay: { type: "flag", def: false, help: "stream overlay: serve a page + live feed of the stick and its forces on the LAN, for an OBS browser source" },
+    "overlay-port": { type: "int", def: 2943, help: "stream overlay port" },
   });
   const byFlag = {};
   for (const [name, s] of Object.entries(spec)) {
@@ -237,7 +241,7 @@ function run(argv, hooks = {}) {
   const args = parseArgs(argv);
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
-  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone;
+  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null;
   const done = new Promise((r) => { resolveDone = r; });
 
   /** The one way out: stop-all on the base, SDK shut, logged. Safe to call twice and from a crash. */
@@ -246,6 +250,7 @@ function run(argv, hooks = {}) {
     stopped = true;
     telemetry.stop();
     if (loopTimer) clearTimeout(loopTimer);
+    if (feed) feed.close();
     try {
       if (out && out.fb) out.fb.close();
     } finally {
@@ -288,6 +293,9 @@ function run(argv, hooks = {}) {
       log(`MOZA SDK ${sdk.initialize()}`);
       [fb, fx] = openBase(sdk, args);
     }
+    // the stream overlay watches every command on its way to the base
+    const tap = (base, effects) => (args.overlay && base ? new overlay.Tap(base, effects, EFFECTS, args.master) : base);
+    fb = tap(fb, fx);
     log("bridge v0.7 running: " + RUNNING_ORDER.map((k) => `${k} ${pct(args[dest(k)])}`).join(", ")
       + (args.dry ? " (DRY RUN)" : ""));
     log(`stick: left/right flies ${args.stick_x}; fire buttons joystick ${args.fire_joy}, group ${args.fire_group_button}, all ${args.fire_all_button} (settings: ${args.settings})`);
@@ -296,6 +304,7 @@ function run(argv, hooks = {}) {
     const trigger = new Trigger(args.fire_joy);
     const flight = new Flight(args, out, trigger), guns = new Guns(args, out, trigger);
     const damage = new Damage(args, out), cms = new Countermeasures(args, out), systems = new Systems(args, out);
+    if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, args }));
     let lastShip = null, nextLook = 0.0, lastStatus = null;
 
     const tick = () => {
@@ -306,6 +315,7 @@ function run(argv, hooks = {}) {
         const now = now_();
         if (sdk && !out.fb && now >= nextLook) {
           [out.fb, out.fx] = openBase(sdk, args);
+          out.fb = tap(out.fb, out.fx);
           nextLook = now + 3.0;
         }
         const fresh = now - S.t < 0.5;
