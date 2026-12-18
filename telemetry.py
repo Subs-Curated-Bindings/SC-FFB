@@ -74,6 +74,7 @@ class State:
     nav = False           # NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
     gsafe = True          # G-safe holding (it lets go while boosting, and when the pilot switches it off)
     accel_s = 0.0         # speed change in m/s2, smoothed, worked out by flight.py (+ speeding up)
+    turn_g = 0.0          # turning G (the flight path bending), smoothed, worked out by flight.py
     mm_spooled = None     # 5.0: False while the ship spools into a new master mode; None on 4.10
     cm = {}               # countermeasure type (1 decoy, 2 noise) -> amount left
     hit = False           # HIT annunciator flashing (taking fire)

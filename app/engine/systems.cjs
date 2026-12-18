@@ -196,8 +196,10 @@ class Systems {
    *  come round (Sub, 2026-12-18). The feed has no blackout or consciousness field, and its heart rate stays at
    *  59-61 bpm even at 20 G, so strain is modelled, fitted to a recorded flight with the screen measured frame by
    *  frame (FINDINGS: "G-LOC on 5.0"). Strain only builds while G-safe is not holding (G-safe keeps you conscious),
-   *  and the direction matters: forward boost above 14 G (the G meter tops out at 20.6, so this uses the real speed
-   *  change), braking above only 4 G, other G (turning) above 13 G. At 1.0 the model says you are out: the game
+   *  and the direction matters: forward boost above 12 G (the G meter tops out at 20.6, so this uses the real speed
+   *  change), braking above only 4 G, turning (the G load flight.cjs works out) above 7 G. Fitted to two
+   *  recordings: 20 G forward for ~3.5 s, ~5.6 G braking for 6 s and ~11-13 G pulling up for ~3 s all blacked
+   *  Sub out; 15 G forward for 2.5 s did not. At 1.0 the model says you are out: the game
    *  holds the screen black 4-7 s, so the heartbeat stays at full for 5 s, then fades as strain drains (~0.1/s). */
   _strain(now, ready) {
     const args = this.args, out = this.out;
@@ -206,7 +208,7 @@ class Systems {
     const a = S.accel_s / 9.81; // + speeding up, - slowing down
     // over 25 G is a crash (the G meter itself tops out at 20.6): damage.cjs knocks for it, it is not a G-LOC
     const rate = !ready || S.gsafe || S.g > 25 ? 0
-      : pyMax(0, a - 14) / 16 + pyMax(0, -a - 4) / 8 + pyMax(0, S.g - Math.abs(a) - 13) / 20;
+      : pyMax(0, a - 12) / 16 + pyMax(0, -a - 4) / 8 + pyMax(0, S.turn_g - 7) / 10;
     if (this.out_t !== null && now - this.out_t > 5.0) this.out_t = null;
     if (this.out_t === null) this.strain = clamp(this.strain + (rate > 0 ? dt * rate : -dt * 0.1));
     if (this.strain >= 1.0 && this.out_t === null && !this.blacked) {
@@ -215,7 +217,7 @@ class Systems {
     if (this.strain < 0.5) this.blacked = false;
     const on = this.strain > (this.straining ? 0.3 : 0.5);
     if (on !== this.straining) {
-      log(on ? `G STRAIN: heartbeat (${fixed(S.g, 1)} G, ${fixed(a, 1, true)} G along the flight path)` : "G strain eased");
+      log(on ? `G STRAIN: heartbeat (${fixed(S.g, 1)} G: ${fixed(a, 1, true)} along the flight path, ${fixed(S.turn_g, 1)} turning)` : "G strain eased");
       this.straining = on;
     }
     if (on && now >= this.next_beat) { // lub-dub, quicker and harder as the strain builds
