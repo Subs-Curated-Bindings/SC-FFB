@@ -72,6 +72,7 @@ class State:
     turn = 0.0            # heading rate, deg/s, + = turning right (smoothed)
     vert = 0.0            # vertical acceleration, m/s2 (change of vertical speed)
     nav = False           # NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
+    mm_spooled = None     # 5.0: False while the ship spools into a new master mode; None on 4.10
     cm = {}               # countermeasure type (1 decoy, 2 noise) -> amount left
     hit = False           # HIT annunciator flashing (taking fire)
     shield = None         # 5.0: overall shield level 0-1 (None: no shields, or 4.10)
@@ -174,6 +175,7 @@ def _reader(port, passphrase):
                     S.stagger = m.weapons.settings.staggered_fire
                     S.powerplants, S.engines = v.power.powerplants, v.power.engines
                     S.nav = v.master_mode.mode == MM_NAV if has(v, "master_mode") else not v.power.shield_generators
+                    S.mm_spooled = v.master_mode.spooled if has(v, "master_mode") else None
                     # 5.0: real damage (notes in app/engine/telemetry.cjs)
                     if has(v, "shields"):
                         S.shield, S.faces = v.shields.level, tuple(v.shields.faces)

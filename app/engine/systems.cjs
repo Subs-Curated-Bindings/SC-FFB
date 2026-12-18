@@ -42,6 +42,7 @@ class Systems {
     this.felt = new Set();                       // warnings being felt (for the log)
     this.next_sputter = 0.0; this.boost_was = false; this.coughs = [];
     this.qt = false; this.last_qdrv = null; this.qt_upd = 0.0; this.qt_t = 0.0;
+    this.nav = null; this.mm_t = null; this.mm_upd = 0.0;
   }
 
   tick(now, live, ready) {
@@ -52,6 +53,7 @@ class Systems {
     }
     if (S.ship !== this.ship) { // new ship / back in the seat: take its state as it is
       this.ship = S.ship; this.landed = S.landed; this.gear = S.gear; this.coupled = S.coupled;
+      this.nav = S.nav; this.mm_t = null;
       this.vsi.clear();
       this.warn_since.clear();
     }
@@ -100,6 +102,7 @@ class Systems {
 
     this._rough(now, ready);
     this._quantum(now);
+    if (S.mm_spooled !== null) this._masterMode(now);
   }
 
   /** Damage / heat roughness, low-fuel sputter and the boost running dry, all on the one 'rough' effect. */
@@ -156,6 +159,30 @@ class Systems {
     while (this.coughs.length && now >= this.coughs[0][0]) {
       const [, st, dur] = this.coughs.shift();
       out.periodic("rough", st, 45, { duration: Math.trunc(dur * 1000) });
+    }
+  }
+
+  /** 5.0: switching NAV <-> SCM. While the ship spools into the new mode (master_mode.spooled false: ~5.4 s into
+   *  NAV, ~0.2 s into SCM on the Vanguard, 2026-12-18) a hum builds and quickens; once spooled, a settle: a shove
+   *  back into NAV, a lurch forward into SCM. The hum rides the 'launch' effect with a short lifetime, so it ends by
+   *  itself. 4.10 has no spool flag, so this is 5.0 only. */
+  _masterMode(now) {
+    const args = this.args, out = this.out;
+    if (S.nav !== this.nav) {
+      log(`${S.nav ? "NAV" : "SCM"} mode: spooling`);
+      this.nav = S.nav; this.mm_t = now;
+    }
+    if (this.mm_t === null) return;
+    const t = now - this.mm_t;
+    if (!S.mm_spooled && t < 8.0) {
+      if (now - this.mm_upd >= 0.1) {
+        out.periodic("launch", args.quantum * pyMin(0.65, 0.25 + t * 0.07), Math.trunc(pyMax(35, 80 - t * 9)), { duration: 300 });
+        this.mm_upd = now;
+      }
+    } else {
+      log(`${this.nav ? "NAV" : "SCM"} mode ready (${fixed(t, 1)} s)`);
+      out.queue.push([now, args.quantum * 0.6, 120, "y", this.nav ? -1 : 1]);
+      this.mm_t = null;
     }
   }
 

@@ -61,6 +61,7 @@ const S = {
   turn: 0.0,            // heading rate, deg/s, + = turning right (smoothed)
   vert: 0.0,            // vertical acceleration, m/s2 (change of vertical speed)
   nav: false,           // NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
+  mm_spooled: null,     // 5.0: false while the ship spools into a new master mode; null on 4.10
   cm: new Map(),        // countermeasure type (1 decoy, 2 noise) -> amount left (Map: keeps the feed's order)
   hit: false,           // HIT annunciator flashing (taking fire)
   shield: null,         // 5.0: overall shield level 0-1 (null: no shields, or 4.10)
@@ -210,6 +211,7 @@ async function reader(port, passphrase) {
           S.engines = bool(power.engines);
           // NAV mode: 5.0 reports the master mode; 4.10 only showed it as shield generators off
           S.nav = v.master_mode != null ? num(v.master_mode.mode) === MM_NAV : !bool(power.shield_generators);
+          S.mm_spooled = v.master_mode != null ? bool(v.master_mode.spooled) : null;
           // 5.0: real damage. Shield level + faces (Front, Back, Left, Right; 1, 2 or 4) and hull health (all items).
           // Sub's Vanguard, PTU 5.0.205: about -0.6% shield per hit; hull -0.03% to -2% per hit, destroyed near 60%.
           S.shield = v.shields != null ? num(v.shields.level) : null;
