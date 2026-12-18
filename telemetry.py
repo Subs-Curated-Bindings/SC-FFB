@@ -73,7 +73,7 @@ class State:
     hit = False           # HIT annunciator flashing (taking fire)
     missile = 0           # 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
     health = 100.0        # pilot health; 0 = destroyed
-    g_max = 0.0           # the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported
+    g_max = 0.0           # the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported (always on 5.0)
     frozen = False        # the game is repeating one frame (menus)
     gear = 0              # 1 retracted, 2 deploying, 3 deployed, 4 retracting (0 = not reported)
     vsi = 0.0             # vertical speed, m/s (- = sinking)
@@ -149,7 +149,8 @@ def _reader(port, passphrase):
                     S.ship, S.speed = v.class_name, ins.speed
                     S.boost, S.boost_output = ins.boost.engaged, ins.boost.output
                     S.g = ins.g_meter.current
-                    S.g_max = ins.g_meter.max
+                    # 5.0's g_meter.max is the PEAK G since a reset, not the ship's gauge top: ignore it there
+                    S.g_max = 0.0 if has(m, "header") else ins.g_meter.max
                     a = v.annunciators
                     S.hit = ANN.get(a.hit, "") == "MAJOR_FLASHING"
                     misl = ANN.get(a.misl, "")

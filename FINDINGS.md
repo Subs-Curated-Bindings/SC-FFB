@@ -97,8 +97,20 @@ docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0
   unchanged for 3 s as a frozen feed; 4.10 frames (no header) still use the byte test.
 - **Replacing 4.10 guesses:** quantum travel = `quantum_travel.state` TRAVELING when the ship reports it (the speed /
   G heuristic stays for 4.10); NAV mode = `master_mode` NAVIGATION (4.10: shield generators off).
-- **Not seen yet (needs a seat):** the vehicle sub-frame on 5.0, and whether `force_feedback` (per-axis resistance
-  and damping, gunfire, stick_shaker) is filled at all: on 4.10 it never was.
+- **Seated and flying** (Vanguard Warden, Arena Commander Free Flight, 2 x 30-60 s reads): the vehicle frame has
+  everything the bridge reads, same names and shapes as 4.10 (gun names are still `<class>_<entity id>`, so
+  weapons.json still matches). `force_feedback` was **never sent** (0 of 1,160 frames, flying, boosting, firing):
+  the game gives no stick forces of its own, same as 4.10. `master_mode` flips SCM/NAVIGATION; in NAV the shield
+  level drains to ~0 and `quantum_travel.state` goes OFF -> IDLE with `spool_ratio` rising. `vehicle.state.health`
+  read 1.0 throughout. `radar_altitude` reads 3.4e38 (FLT_MAX) with no ground below. Gear reports all four states.
+- **`g_meter.max` changed meaning.** On 4.10 it is a steady per-ship gauge top (C2 7.1 even through its 1,143 G
+  crash; Gladius 19-20; Galaxy 6.0). On 5.0 it is the **peak G since the last reset** (the proto says so): 9.2 ->
+  52.1 in one minute of flying. The bridge used it as the ship's limit (G load full strength at it, impact knock at
+  2x it), which would weaken G load and hide crashes after the first spike. On 5.0 the bridge now ignores it: G load
+  is full at 15 G, impacts start at 30 G. Ship-specific G scaling (big ships feeling their lower limit) is lost on
+  5.0 until something else gives the ship's limit.
+- **Engine on the live game** (`--fake`, seated, ship parked): connected, ship, FLIGHT READY, spring and hum, no
+  false impact or gun events in 95 s. Not yet run while flying.
 
 ### Before 5.0.205
 

@@ -62,7 +62,7 @@ const S = {
   hit: false,           // HIT annunciator flashing (taking fire)
   missile: 0,           // 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
   health: 100.0,        // pilot health; 0 = destroyed
-  g_max: 0.0,           // the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported
+  g_max: 0.0,           // the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported (always on 5.0)
   frozen: false,        // the game is repeating one frame (menus)
   gear: 0,              // 1 retracted, 2 deploying, 3 deployed, 4 retracting (0 = not reported)
   vsi: 0.0,             // vertical speed, m/s (- = sinking)
@@ -173,7 +173,11 @@ async function reader(port, passphrase) {
           S.boost = bool(boost.engaged);
           S.boost_output = num(boost.output);
           S.g = num(gm.current);
-          S.g_max = num(gm.max);
+          // 4.10's g_meter.max is a steady per-ship gauge top (the C2 read 7.1 through a 1,143 G crash). 5.0's is the PEAK
+          // G pulled since the last reset: 9.2 -> 52.1 in one Vanguard flight (2026-12-18). Used as the ship's limit it
+          // would weaken G load and hide crashes (impact needs 2x it), so on 5.0 (frames carry a header) it is 'not
+          // reported': G load tops out at 15 G and impacts start at 30 G.
+          S.g_max = m.header != null ? 0.0 : num(gm.max);
           const a = sub(v, "annunciators");
           const ann = (k) => (ANN[num(a[k])] !== undefined ? ANN[num(a[k])] : "");
           S.hit = ann("hit") === "MAJOR_FLASHING";
