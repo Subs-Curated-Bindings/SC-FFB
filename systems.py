@@ -149,11 +149,11 @@ class Systems:
         t = now - self.mm_t
         if not S.mm_spooled and t < 8.0:
             if now - self.mm_upd >= 0.1:
-                out.periodic("launch", args.quantum * min(0.65, 0.25 + t * 0.07), int(max(35, 80 - t * 9)), duration=300)
+                out.periodic("launch", args.quantum * min(0.25, 0.1 + t * 0.03), int(max(35, 80 - t * 9)), duration=300)
                 self.mm_upd = now
         else:
             log(f"{'NAV' if self.nav else 'SCM'} mode ready ({t:.1f} s)")
-            out.queue.append((now, args.quantum * 0.6, 120, "y", -1 if self.nav else 1))
+            out.queue.append((now, args.quantum * 0.3, 90, "y", -1 if self.nav else 1))
             self.mm_t = None
 
     def _quantum(self, now):

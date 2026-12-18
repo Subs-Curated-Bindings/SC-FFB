@@ -176,12 +176,12 @@ class Systems {
     const t = now - this.mm_t;
     if (!S.mm_spooled && t < 8.0) {
       if (now - this.mm_upd >= 0.1) {
-        out.periodic("launch", args.quantum * pyMin(0.65, 0.25 + t * 0.07), Math.trunc(pyMax(35, 80 - t * 9)), { duration: 300 });
+        out.periodic("launch", args.quantum * pyMin(0.25, 0.1 + t * 0.03), Math.trunc(pyMax(35, 80 - t * 9)), { duration: 300 });
         this.mm_upd = now;
       }
     } else {
       log(`${this.nav ? "NAV" : "SCM"} mode ready (${fixed(t, 1)} s)`);
-      out.queue.push([now, args.quantum * 0.6, 120, "y", this.nav ? -1 : 1]);
+      out.queue.push([now, args.quantum * 0.3, 90, "y", this.nav ? -1 : 1]);
       this.mm_t = null;
     }
   }
