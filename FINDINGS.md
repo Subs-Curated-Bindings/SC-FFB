@@ -38,7 +38,10 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
   Damper 30, Inertia 10, Friction 10, and the stick was heavy out of the seat. Written back (Spring 0, strength 100)
   through the SDK with Sub's OK; `params.py` reads them. Check these first when the stick feels wrong.
   **Reverted again 2026-12-18** (Spring 50, strength 70, Damper 30, Inertia 10): the stick held center in the
-  pause menu while the bridge had stopped everything. Spring 0 and strength 100 written back with Sub's OK.
+  pause menu while the bridge had stopped everything. Spring 0 and strength 100 written back with Sub's OK; Sub set
+  Damper and Inertia to 0 himself. Params 133-139 (`Main_Steer_StartForce*`, enable 1, strength 20, zone 10) are
+  Cockpit's **Advanced Settings > Adaptive Centering Compensation** (Hands-off Detection = 132); Sub set its Effect
+  Strength to 0.
 - **Durations** count from START; a parameter update does not extend them. Refresh + re-START every 250 ms with a
   600 ms lifetime (dead-man switch).
 - Torque readouts (params 95/96) are unreliable for spring/damper; read stick position instead.
