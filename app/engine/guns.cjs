@@ -105,7 +105,7 @@ function winmm() {
 class Guns {
   constructor(args, out, trigger) {
     this.args = args; this.out = out; this.trigger = trigger;
-    this.missile_mode = false; this.was_pressed = false; this.next_launch = 0.0; this.launch_t = null; this.launch_upd = 0.0;
+    this.missile_mode = false; this.was_pressed = false; this.armed = false; this.next_launch = 0.0; this.launch_t = null; this.launch_upd = 0.0;
     this.last_fire_desc = null;
     this.next_kick = 0.0; this.kick_side = 1; this.held_kick = null;
   }
@@ -123,9 +123,21 @@ class Guns {
     if (mm !== this.missile_mode) {
       this.missile_mode = mm;
       log(mm ? "missile mode: trigger launches missiles" : "gun mode");
+      // a subtle confirmation on the stick (Sub 2026-12-18: switching gave no feedback): two light ticks into
+      // missile mode, one back to guns. Not when a menu or leaving the seat ends it.
+      if (mm || live) {
+        const st = clamp(args.launch * 0.3);
+        out.queue.push([now, st, 40, "y", 1]);
+        if (mm) out.queue.push([now + 0.12, st, 40, "y", 1]);
+        out.queue.sort((a, b) => a[0] - b[0]);
+      }
     }
     const pressed = half || full;
-    if (this.missile_mode && pressed && !this.was_pressed && now >= this.next_launch) {
+    // Star Citizen launches on RELEASE: hold the trigger to lock, let go to fire (Sub 2026-12-18: the launch felt on
+    // the pull, the missile left on the release). The feed has no missile count or launch event (5.0 schema), so the
+    // trigger stays the only signal; only a press that started in missile mode counts.
+    if (pressed && !this.was_pressed) this.armed = this.missile_mode;
+    if (this.missile_mode && this.armed && !pressed && this.was_pressed && now >= this.next_launch) {
       // missile leaves the rail: a knock back, then the motor's rumble fading over half a second
       log("missile away");
       if (fb) {
