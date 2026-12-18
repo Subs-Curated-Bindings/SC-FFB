@@ -63,6 +63,9 @@ const S = {
   nav: false,           // NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
   cm: new Map(),        // countermeasure type (1 decoy, 2 noise) -> amount left (Map: keeps the feed's order)
   hit: false,           // HIT annunciator flashing (taking fire)
+  shield: null,         // 5.0: overall shield level 0-1 (null: no shields, or 4.10)
+  faces: [],            // 5.0: shield level per face, Front, Back, Left, Right (1, 2 or 4 faces)
+  hull: null,           // 5.0: hull health 0-1 over all items (null: not reported, or 4.10)
   missile: 0,           // 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
   health: 100.0,        // pilot health; 0 = destroyed
   g_max: 0.0,           // the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported (always on 5.0)
@@ -153,6 +156,7 @@ async function reader(port, passphrase) {
         // 5.0 says when the seat is in missile operator mode (PTU 5.0.205: switches with the red button, and stays
         // COMBAT on a power-down, where the guns-not-ready guess below took a power-down for missile mode)
         S.missile_op = m.header != null ? num(sub(sub(m, "actor"), "state").operator_mode) === OP_MISSILE : null;
+        S.shield = null; S.faces = []; S.hull = null;
         S.seated = m.vehicle != null;
         if (S.seated) {
           const v = sub(m.vehicle, "state");
@@ -206,6 +210,11 @@ async function reader(port, passphrase) {
           S.engines = bool(power.engines);
           // NAV mode: 5.0 reports the master mode; 4.10 only showed it as shield generators off
           S.nav = v.master_mode != null ? num(v.master_mode.mode) === MM_NAV : !bool(power.shield_generators);
+          // 5.0: real damage. Shield level + faces (Front, Back, Left, Right; 1, 2 or 4) and hull health (all items).
+          // Sub's Vanguard, PTU 5.0.205: about -0.6% shield per hit; hull -0.03% to -2% per hit, destroyed near 60%.
+          S.shield = v.shields != null ? num(v.shields.level) : null;
+          S.faces = v.shields != null ? (v.shields.faces || []).map(num) : [];
+          S.hull = v.health != null ? num(v.health) : null;
           const fs = sub(flight, "state");
           S.landed = bool(fs.is_landed);
           S.gear = num(fs.gear);

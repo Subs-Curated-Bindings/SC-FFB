@@ -74,6 +74,9 @@ class State:
     nav = False           # NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
     cm = {}               # countermeasure type (1 decoy, 2 noise) -> amount left
     hit = False           # HIT annunciator flashing (taking fire)
+    shield = None         # 5.0: overall shield level 0-1 (None: no shields, or 4.10)
+    faces = ()            # 5.0: shield level per face, Front, Back, Left, Right (1, 2 or 4 faces)
+    hull = None           # 5.0: hull health 0-1 over all items (None: not reported, or 4.10)
     missile = 0           # 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
     health = 100.0        # pilot health; 0 = destroyed
     g_max = 0.0           # the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported (always on 5.0)
@@ -135,6 +138,7 @@ def _reader(port, passphrase):
                     S.health = m.actor.vitals.health.current
                 # 5.0 says when the seat is in missile operator mode (notes in app/engine/telemetry.cjs)
                 S.missile_op = (has(m, "actor") and m.actor.state.operator_mode == OP_MISSILE) if has(m, "header") else None
+                S.shield, S.faces, S.hull = None, (), None
                 S.seated = m.HasField("vehicle")
                 if S.seated:
                     v = m.vehicle.state
@@ -170,6 +174,11 @@ def _reader(port, passphrase):
                     S.stagger = m.weapons.settings.staggered_fire
                     S.powerplants, S.engines = v.power.powerplants, v.power.engines
                     S.nav = v.master_mode.mode == MM_NAV if has(v, "master_mode") else not v.power.shield_generators
+                    # 5.0: real damage (notes in app/engine/telemetry.cjs)
+                    if has(v, "shields"):
+                        S.shield, S.faces = v.shields.level, tuple(v.shields.faces)
+                    if has(v, "health"):
+                        S.hull = v.health
                     S.landed = v.flight.state.is_landed
                     S.gear, S.vsi = v.flight.state.gear, ins.vertical_speed_indicator
                     S.coupled = v.flight.settings.ifcs_coupled.active

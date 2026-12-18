@@ -42,6 +42,13 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
   Damper and Inertia to 0 himself. Params 133-139 (`Main_Steer_StartForce*`, enable 1, strength 20, zone 10) are
   Cockpit's **Advanced Settings > Adaptive Centering Compensation** (Hands-off Detection = 132); Sub set its Effect
   Strength to 0.
+- **Damage on 5.0** (Sub's fights, 2026-12-18 2:48-2:53 PM CT, recorder per frame): the HIT annunciator is NOT
+  damage. 1,515 of 2,774 flashing frames had no shield or hull drop within 0.5 s, and a missile strike can come with
+  the light dark. Real damage: `vehicle.state.shields.level` (+ `faces`, Front/Back/Left/Right; the Vanguard has 1)
+  falls about 0.6% per gun hit; `vehicle.state.health` (hull, all items) falls 0.03-2% per gun hit and 13-18% per frame
+  in a missile strike (Gladius: 82 -> 67 -> 54%, light dark; the light-based check logged "missile dodged"). The
+  Vanguard blew up near 60% hull and the Gladius near 3%. So on 5.0 hits are felt from these drops, a 5%+ hull drop in
+  one frame is a missile strike, and the HIT light is ignored. 4.10 keeps the light.
 - **Durations** count from START; a parameter update does not extend them. Refresh + re-START every 250 ms with a
   600 ms lifetime (dead-man switch).
 - Torque readouts (params 95/96) are unreliable for spring/damper; read stick position instead.
