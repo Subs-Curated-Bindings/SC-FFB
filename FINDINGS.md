@@ -110,7 +110,12 @@ docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0
   is full at 15 G, impacts start at 30 G. Ship-specific G scaling (big ships feeling their lower limit) is lost on
   5.0 until something else gives the ship's limit.
 - **Engine on the live game** (`--fake`, seated, ship parked): connected, ship, FLIGHT READY, spring and hum, no
-  false impact or gun events in 95 s. Not yet run while flying.
+  false impact or gun events in 95 s.
+- **First real 5.0 flight with the base** (2026-12-18 1:42-1:44 PM CT, Vanguard, master 50%, SCM only): base
+  connected, gun kicks (Deadbolt V + MVSA cannons, "kick every 600 ms"), boost rumble, G load against the fixed
+  15 G top. Peak G 13.8 while boosting; no false impact. The 52 G peak of the earlier probe flight (Sub: no bump;
+  that flight did switch NAV -> SCM at ~830 m/s) was not reproduced: this flight stayed in SCM. `g_meter.max`
+  still read 52.09, so it does not reset by itself.
 
 ### Before 5.0.205
 
