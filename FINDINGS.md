@@ -116,6 +116,13 @@ docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0
   15 G top. Peak G 13.8 while boosting; no false impact. The 52 G peak of the earlier probe flight (Sub: no bump;
   that flight did switch NAV -> SCM at ~830 m/s) was not reproduced: this flight stayed in SCM. `g_meter.max`
   still read 52.09, so it does not reset by itself.
+- **Second real flight** (1:47-1:50 PM CT, Vanguard then Gladius after a crash; Sub felt the forces; recorder
+  logged every frame). NAV -> SCM at 416 m/s: ~7 G, NOT a spike. The crash (Vanguard, 13:48:06): 89, 166, 63 G on
+  three frames in a row, then the vehicle left the feed; the bridge logged IMPACT 46 G and DESTROYED. But 5.0's G
+  reading also has **one-frame spikes in plain flight** (4.1 -> 20.7 -> 4.2) and the peak marker jumped 20.6 ->
+  51.6 between two frames with nothing visible: the "no bump" 52 G. So on 5.0 an impact needs two frames in a row
+  over the threshold (`g_impact` = lower of the last two); 4.10 replays unchanged. `g_meter.max` resets to 0 on a
+  new ship (respawn); spawning read 11.7 G. Flares and chaff felt and logged.
 
 ### Before 5.0.205
 

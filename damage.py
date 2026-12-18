@@ -40,7 +40,7 @@ class Damage:
 
         # impact: hitting something spikes the G meter far past anything flight can make (1143 G on the C2
         # ground strike; flying tops out near the ship's G limit, ~15-19)
-        if live and S.g > max(30.0, 2 * S.g_max) and now >= self.next_impact and not in_qt(now):
+        if live and S.g_impact > max(30.0, 2 * S.g_max) and now >= self.next_impact and not in_qt(now):
             log(f"IMPACT: {S.g:.0f} G")
             out.jolt(args.crash * min(1.0, 0.6 + S.g / 300), 180)
             self.next_impact = now + 0.5

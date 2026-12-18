@@ -41,7 +41,7 @@ class Damage {
 
     // impact: hitting something spikes the G meter far past anything flight can make (1143 G on the C2
     // ground strike; flying tops out near the ship's G limit, ~15-19)
-    if (live && S.g > pyMax(30.0, 2 * S.g_max) && now >= this.next_impact && !inQt(now)) {
+    if (live && S.g_impact > pyMax(30.0, 2 * S.g_max) && now >= this.next_impact && !inQt(now)) {
       log(`IMPACT: ${fixed(S.g, 0)} G`);
       out.jolt(args.crash * pyMin(1.0, 0.6 + S.g / 300), 180);
       this.next_impact = now + 0.5;

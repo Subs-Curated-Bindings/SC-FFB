@@ -59,6 +59,7 @@ class State:
     boost_output = 0.0
     speed = 0.0
     g = 0.0
+    g_impact = 0.0        # G for impact detection: on 5.0 the lower of the last two frames (one-frame spikes are noise)
     density = 0.0
     guns = ()             # (name, powered, in_active_group, ready_to_fire) for every gun of the current seat
     stagger = False       # staggered fire setting
@@ -148,6 +149,9 @@ def _reader(port, passphrase):
                         S.qt_t = now
                     S.ship, S.speed = v.class_name, ins.speed
                     S.boost, S.boost_output = ins.boost.engaged, ins.boost.output
+                    # 5.0's G reading has one-frame spikes; a real crash stays high for frames: on 5.0 an impact
+                    # needs two frames in a row over the threshold (notes in app/engine/telemetry.cjs)
+                    S.g_impact = min(ins.g_meter.current, S.g) if has(m, "header") else ins.g_meter.current
                     S.g = ins.g_meter.current
                     # 5.0's g_meter.max is the PEAK G since a reset, not the ship's gauge top: ignore it there
                     S.g_max = 0.0 if has(m, "header") else ins.g_meter.max

@@ -48,6 +48,7 @@ const S = {
   boost_output: 0.0,
   speed: 0.0,
   g: 0.0,
+  g_impact: 0.0,        // G for impact detection: on 5.0 the lower of the last two frames (one-frame spikes are noise)
   density: 0.0,
   guns: [],             // [name, powered, in_active_group, ready_to_fire] for every gun of the current seat
   stagger: false,       // staggered fire setting
@@ -172,7 +173,12 @@ async function reader(port, passphrase) {
           S.speed = speed;
           S.boost = bool(boost.engaged);
           S.boost_output = num(boost.output);
-          S.g = num(gm.current);
+          // 5.0's G reading has one-frame spikes in plain flight (4.1 -> 20.7 -> 4.2; the peak marker caught 51.6 G
+          // between two frames, no bump, 2026-12-18), while a real crash stays high for frames (Vanguard: 89, 166, 63 G).
+          // So on 5.0 an impact needs two frames in a row over the threshold; 4.10 keeps the single frame.
+          const g = num(gm.current);
+          S.g_impact = m.header != null ? Math.min(g, S.g) : g;
+          S.g = g;
           // 4.10's g_meter.max is a steady per-ship gauge top (the C2 read 7.1 through a 1,143 G crash). 5.0's is the PEAK
           // G pulled since the last reset: 9.2 -> 52.1 in one Vanguard flight (2026-12-18). Used as the ship's limit it
           // would weaken G load and hide crashes (impact needs 2x it), so on 5.0 (frames carry a header) it is 'not
