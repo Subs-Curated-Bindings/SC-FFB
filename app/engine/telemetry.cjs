@@ -18,7 +18,7 @@ const { Deque } = require("./common.cjs");
 
 const METHOD = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream";
 
-let Resp = null, ANN = {}, QT_TRAVELING = -1, MM_NAV = -1, GS_IN_GAME = -1;
+let Resp = null, ANN = {}, QT_TRAVELING = -1, MM_NAV = -1, GS_IN_GAME = -1, OP_MISSILE = -1;
 
 /** Builds the message classes from a FileDescriptorSet (schema.load reads it out of the player's game). */
 function loadSchema(data) {
@@ -33,6 +33,7 @@ function loadSchema(data) {
   QT_TRAVELING = en("sc.game.telemetry.v1.QuantumTravelState", "QUANTUM_TRAVEL_STATE_TRAVELING");
   MM_NAV = en("sc.game.telemetry.v1.VehicleMasterMode", "VEHICLE_MASTER_MODE_NAVIGATION");
   GS_IN_GAME = en("sc.game.telemetry.v1.GameState", "GAME_STATE_IN_GAME");
+  OP_MISSILE = en("sc.game.telemetry.v1.ActorOperatorMode", "ACTOR_OPERATOR_MODE_MISSILE");
 }
 
 /** Quantum travel, plus 2 s after it, while the speed change settles. */
@@ -52,6 +53,7 @@ const S = {
   density: 0.0,
   guns: [],             // [name, powered, in_active_group, ready_to_fire] for every gun of the current seat
   stagger: false,       // staggered fire setting
+  missile_op: null,     // 5.0: the game's own missile operator mode (true/false); null on 4.10, which has none
   powerplants: false,
   engines: false,
   landed: false,
@@ -148,6 +150,9 @@ async function reader(port, passphrase) {
         if (m.actor != null && sub(m.actor, "vitals").health != null) {
           S.health = num(m.actor.vitals.health.current);
         }
+        // 5.0 says when the seat is in missile operator mode (PTU 5.0.205: switches with the red button, and stays
+        // COMBAT on a power-down, where the guns-not-ready guess below took a power-down for missile mode)
+        S.missile_op = m.header != null ? num(sub(sub(m, "actor"), "state").operator_mode) === OP_MISSILE : null;
         S.seated = m.vehicle != null;
         if (S.seated) {
           const v = sub(m.vehicle, "state");

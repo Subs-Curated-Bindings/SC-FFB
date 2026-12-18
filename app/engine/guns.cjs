@@ -105,7 +105,7 @@ function winmm() {
 class Guns {
   constructor(args, out, trigger) {
     this.args = args; this.out = out; this.trigger = trigger;
-    this.missile_mode = false; this.was_pressed = false; this.armed = false; this.next_launch = 0.0; this.launch_t = null; this.launch_upd = 0.0;
+    this.missile_mode = false; this.was_pressed = false; this.next_launch = 0.0; this.launch_t = null; this.launch_upd = 0.0;
     this.last_fire_desc = null;
     this.next_kick = 0.0; this.kick_side = 1; this.held_kick = null;
   }
@@ -119,25 +119,25 @@ class Guns {
     let firingNames = [];
     // every gun not-ready at once = missile mode (the red button). An empty capacitor does NOT show here: the
     // guns stay ready_to_fire, and LIVE sends no capacitor or pip level (Sub 2026-12-02), so it can't be felt
-    const mm = !!(live && !S.nav && S.guns.length && !S.guns.some((g) => g[3]));
+    // 5.0 reports missile mode itself; 4.10 only through the guns
+    const mm = S.missile_op !== null ? !!(live && S.missile_op) : !!(live && !S.nav && S.guns.length && !S.guns.some((g) => g[3]));
     if (mm !== this.missile_mode) {
       this.missile_mode = mm;
       log(mm ? "missile mode: trigger launches missiles" : "gun mode");
-      // a subtle confirmation on the stick (Sub 2026-12-18: switching gave no feedback): two light ticks into
-      // missile mode, one back to guns. Not when a menu or leaving the seat ends it.
+      // a confirmation on the stick (Sub 2026-12-18: switching gave no feedback; 30% of launch was too faint to
+      // feel): two short ticks at launch strength into missile mode, one back to guns. Not when a menu or leaving
+      // the seat ends it.
       if (mm || live) {
-        const st = clamp(args.launch * 0.3);
-        out.queue.push([now, st, 40, "y", 1]);
-        if (mm) out.queue.push([now + 0.12, st, 40, "y", 1]);
+        const st = clamp(args.launch);
+        out.queue.push([now, st, 50, "y", 1]);
+        if (mm) out.queue.push([now + 0.15, st, 50, "y", 1]);
         out.queue.sort((a, b) => a[0] - b[0]);
       }
     }
     const pressed = half || full;
-    // Star Citizen launches on RELEASE: hold the trigger to lock, let go to fire (Sub 2026-12-18: the launch felt on
-    // the pull, the missile left on the release). The feed has no missile count or launch event (5.0 schema), so the
-    // trigger stays the only signal; only a press that started in missile mode counts.
-    if (pressed && !this.was_pressed) this.armed = this.missile_mode;
-    if (this.missile_mode && this.armed && !pressed && this.was_pressed && now >= this.next_launch) {
+    // the missile leaves on the press (Sub 2026-12-18). The feed has no missile count or launch event (5.0 schema
+    // either: only guns are listed), so a press in missile mode is felt even when no missile can leave.
+    if (this.missile_mode && pressed && !this.was_pressed && now >= this.next_launch) {
       // missile leaves the rail: a knock back, then the motor's rumble fading over half a second
       log("missile away");
       if (fb) {

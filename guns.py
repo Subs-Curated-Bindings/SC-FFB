@@ -84,7 +84,6 @@ class Guns:
     def __init__(self, args, out, trigger):
         self.args, self.out, self.trigger = args, out, trigger
         self.missile_mode, self.was_pressed, self.next_launch, self.launch_t, self.launch_upd = False, False, 0.0, None, 0.0
-        self.armed = False
         self.last_fire_desc = None
         self.next_kick, self.kick_side, self.held_kick = 0.0, 1, None
 
@@ -97,23 +96,21 @@ class Guns:
         firing_names = ()
         # every gun not-ready at once = missile mode (the red button). An empty capacitor does NOT show here: the
         # guns stay ready_to_fire, and LIVE sends no capacitor or pip level (Sub 2026-12-02), so it can't be felt
-        mm = bool(live and not S.nav and S.guns and not any(g[3] for g in S.guns))
+        # 5.0 reports missile mode itself; 4.10 only through the guns
+        mm = bool(live and S.missile_op) if S.missile_op is not None else bool(live and not S.nav and S.guns and not any(g[3] for g in S.guns))
         if mm != self.missile_mode:
             self.missile_mode = mm
             log("missile mode: trigger launches missiles" if mm else "gun mode")
-            # subtle confirmation: two light ticks into missile mode, one back to guns (not on menu / seat exit)
+            # confirmation: two short ticks at launch strength into missile mode, one back to guns (not on menu / seat exit)
             if mm or live:
-                st = clamp(args.launch * 0.3)
-                out.queue.append((now, st, 40, "y", 1))
+                st = clamp(args.launch)
+                out.queue.append((now, st, 50, "y", 1))
                 if mm:
-                    out.queue.append((now + 0.12, st, 40, "y", 1))
+                    out.queue.append((now + 0.15, st, 50, "y", 1))
                 out.queue.sort(key=lambda q: q[0])
         pressed = half or full
-        # Star Citizen launches on RELEASE (hold to lock, let go to fire); the feed has no launch event, so the
-        # trigger stays the signal, and only a press that started in missile mode counts
-        if pressed and not self.was_pressed:
-            self.armed = self.missile_mode
-        if self.missile_mode and self.armed and not pressed and self.was_pressed and now >= self.next_launch:
+        # the missile leaves on the press; the feed has no launch event, so a press in missile mode is always felt
+        if self.missile_mode and pressed and not self.was_pressed and now >= self.next_launch:
             # missile leaves the rail: a knock back, then the motor's rumble fading over half a second
             log("missile away")
             if fb:

@@ -17,7 +17,7 @@ from common import log
 METHOD = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream"
 
 Resp, ANN = None, {}
-QT_TRAVELING = MM_NAV = GS_IN_GAME = -1   # 5.0 enum numbers; -1 on 4.10, which has none
+QT_TRAVELING = MM_NAV = GS_IN_GAME = OP_MISSILE = -1   # 5.0 enum numbers; -1 on 4.10, which has none
 
 
 def load_schema(data):
@@ -29,7 +29,7 @@ def load_schema(data):
     Resp = message_factory.GetMessageClass(pool.FindMessageTypeByName("sc.game.telemetry.v1.TelemetryStreamResponse"))
     ann = pool.FindMessageTypeByName("sc.game.telemetry.v1.VehicleAnnunciator").fields_by_name["hit"].enum_type
     ANN = {v.number: v.name.replace("ANNUNCIATOR_STATE_", "") for v in ann.values}
-    global QT_TRAVELING, MM_NAV, GS_IN_GAME
+    global QT_TRAVELING, MM_NAV, GS_IN_GAME, OP_MISSILE
 
     def en(t, name):
         try:
@@ -39,6 +39,7 @@ def load_schema(data):
     QT_TRAVELING = en("sc.game.telemetry.v1.QuantumTravelState", "QUANTUM_TRAVEL_STATE_TRAVELING")
     MM_NAV = en("sc.game.telemetry.v1.VehicleMasterMode", "VEHICLE_MASTER_MODE_NAVIGATION")
     GS_IN_GAME = en("sc.game.telemetry.v1.GameState", "GAME_STATE_IN_GAME")
+    OP_MISSILE = en("sc.game.telemetry.v1.ActorOperatorMode", "ACTOR_OPERATOR_MODE_MISSILE")
 
 
 def has(msg, name):
@@ -63,6 +64,7 @@ class State:
     density = 0.0
     guns = ()             # (name, powered, in_active_group, ready_to_fire) for every gun of the current seat
     stagger = False       # staggered fire setting
+    missile_op = None     # 5.0: the game's own missile operator mode (True/False); None on 4.10, which has none
     powerplants = False
     engines = False
     landed = False
@@ -131,6 +133,8 @@ def _reader(port, passphrase):
                 # same frame health hits 0 (C2 into the ground, 2026-12-02 22:47:59)
                 if m.HasField("actor") and m.actor.vitals.HasField("health"):
                     S.health = m.actor.vitals.health.current
+                # 5.0 says when the seat is in missile operator mode (notes in app/engine/telemetry.cjs)
+                S.missile_op = (has(m, "actor") and m.actor.state.operator_mode == OP_MISSILE) if has(m, "header") else None
                 S.seated = m.HasField("vehicle")
                 if S.seated:
                     v = m.vehicle.state
