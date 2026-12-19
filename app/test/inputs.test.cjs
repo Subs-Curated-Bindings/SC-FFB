@@ -127,4 +127,9 @@ test("InputLog: header once, ~20 Hz rows, UTC HH:MM:SS.mmm, blanks for unset", (
   assert.ok(lines.length - 1 >= 19 && lines.length - 1 <= 21, `${lines.length - 1} rows in 1 s`);
   assert.equal(lines[1], "23:05:09.120,0.500,,1,0,-0.250,0.125");
   assert.equal(utcStamp(t0), "23:05:09.120");
+  const z = path.join(path.dirname(file), "zero.csv");
+  lg = new InputLog(z);
+  lg.tick(t0, { pitch: -0.0001, thrust: -0, brake: null, boost: null }, null);
+  lg.close();
+  assert.equal(fs.readFileSync(z, "utf8").trim().split("\n")[1], "23:05:09.120,0.000,0.000,,,,");
 });

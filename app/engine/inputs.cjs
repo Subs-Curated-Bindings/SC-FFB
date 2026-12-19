@@ -183,7 +183,7 @@ function utcStamp(sec) {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.${pad(d.getUTCMilliseconds(), 3)}`;
 }
 
-const cell = (v) => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "1" : "0") : v.toFixed(3));
+const cell = (v) => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "1" : "0") : v.toFixed(3).replace(/^-(0\.0+)$/, "$1"));
 
 class InputLog {
   constructor(file, period = 0.05) {
