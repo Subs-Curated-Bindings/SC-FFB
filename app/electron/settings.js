@@ -139,7 +139,12 @@ async function detectInput(name) {
   const { kind, ask } = flightInputs.find((i) => i.name === name);
   $("input-msg").textContent = `${ask} (5 seconds)`;
   try {
-    const r = await window.ffb.detectInput(name);
+    let r;
+    try {
+      r = await window.ffb.detectInput(name);
+    } catch (e) {
+      r = { error: `Detect failed: ${e.message}` };
+    }
     if (r.error) {
       $("input-msg").textContent = r.error;
       return;

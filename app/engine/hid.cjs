@@ -169,8 +169,12 @@ class Controller {
     this.reports = 0;
     this.dead = false;
     a.SetBuffers(h, 64);
-    this.buf = koffi.alloc("uint8", this.len);
-    this.ov = koffi.alloc("uint8", 32);   // OVERLAPPED; Internal (status) at 0, InternalHigh (bytes read) at 8
+    // The read buffer and the OVERLAPPED are Node Buffers, kept alive here: koffi passes their own memory to
+    // ReadFile, and the kernel fills them in later. NOT koffi.alloc + koffi.view: Electron (the app's main process and
+    // the engine's utility process) refuses external buffers ("This runtime does not support external buffers"), so
+    // every report threw there while plain Node worked (2026-12-18: Detect hung in the settings window).
+    this.buf = Buffer.alloc(this.len);
+    this.ov = Buffer.alloc(32);   // OVERLAPPED; Internal (status) at 0, InternalHigh (bytes read) at 8
     this.pending = false;
   }
 
@@ -194,7 +198,7 @@ class Controller {
   /** Starts a read; -> "pending", "done" (a report is in buf) or "error". */
   issue() {
     const a = api();
-    koffi.encode(this.ov, "uint8", new Array(32).fill(0), 32);
+    this.ov.fill(0);
     if (a.ReadFile(this.h, this.buf, this.len, null, this.ov)) return "done";
     return a.GetLastError() === ERROR_IO_PENDING ? "pending" : "error";
   }
@@ -202,7 +206,7 @@ class Controller {
   /** Copies the report just read out of the read buffer (the next read reuses it). */
   grab(n) {
     this.reports++;
-    return Buffer.from(koffi.view(this.buf, this.len)).subarray(0, n || this.len);
+    return Buffer.from(this.buf.subarray(0, n || this.len));
   }
 
   /** Takes every report waiting (they come in order, newest last). With onReport, each one is decoded and passed to
@@ -216,7 +220,7 @@ class Controller {
     };
     for (let k = 0; k < 256; k++) {
       if (this.pending) {
-        const [status, n] = koffi.decode(this.ov, koffi.array("uint64", 2)).map(BigInt);
+        const status = this.ov.readBigUInt64LE(0), n = this.ov.readBigUInt64LE(8);
         if (status === STATUS_PENDING) break;
         this.pending = false;
         if (status !== 0n) { this.dead = true; break; }   // unplugged, or vJoy device switched off
@@ -239,8 +243,6 @@ class Controller {
     }
     a.CloseHandle(this.h);
     a.FreePreparsed(this.pp);
-    koffi.free(this.buf);
-    koffi.free(this.ov);
     this.dead = true;
   }
 }
@@ -279,7 +281,12 @@ class Controllers {
   /** Reads what came in. onReport(id, state) for each report. */
   poll(now, onReport = null) {
     for (const [path, c] of this.open) {
-      c.poll(onReport ? (s) => onReport(c.id, s) : null);
+      try {
+        c.poll(onReport ? (s) => onReport(c.id, s) : null);
+      } catch (e) {   // a bug reading one device must not stop the others, Detect or the engine
+        if (this.log) this.log(`inputs: ${c.name} read failed (${e.message})`);
+        c.dead = true;
+      }
       if (c.dead) {
         if (this.log) this.log(`inputs: ${c.name} lost`);
         c.close();

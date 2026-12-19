@@ -265,6 +265,8 @@ ipcMain.handle("settings:detect-input", async (_e, name) => {
   detecting = true;
   try {
     return await detect(INPUTS[name].kind, { controllers: flightControllers(), seconds: 5 });
+  } catch (e) {   // every Detect ends with an answer the window can show
+    return { error: `Detect failed: ${e.message}` };
   } finally {
     detecting = false;
   }
