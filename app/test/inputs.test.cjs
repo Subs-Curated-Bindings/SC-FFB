@@ -46,19 +46,19 @@ test("axis: picks the axis that moved most, on the right device, not a small wob
     "vjoy-2": (t) => st({ ry: t > 0.3 ? 0.95 : 0, x: 0.12 }),           // pulled back hard on Ry (winmm can't see Ry)
   });
   const got = await detect("axis", { ...r, seconds: 5 });
-  assert.deepEqual(got, { device: "vjoy-2", axis: "ry", invert: false });
+  assert.deepEqual(got, { device: "vjoy-2", axis: "ry", invert: false, name: "vJoy 2" });
   assert.ok(r.now() < 1.5, `answers early once the move is clear (took ${r.now()} s)`);
 });
 
 test("axis: moving the negative way when asked for + sets invert", async () => {
   // a throttle on a slider that rests full back (+1) and reads lower when pushed forward
   const r = rig({ "vjoy-3": (t) => st({ slider: t > 0.2 ? -0.9 : 1 }) });
-  assert.deepEqual(await detect("axis", { ...r }), { device: "vjoy-3", axis: "slider", invert: true });
+  assert.deepEqual(await detect("axis", { ...r }), { device: "vjoy-3", axis: "slider", invert: true, name: "vJoy 3" });
 });
 
 test("axis: a device that had not reported before Detect: its first report is where it rests", async () => {
   const r = rig({ "vjoy-1": (t) => (t < 0.2 ? null : st({ z: t > 0.4 ? 0.9 : 0.1 })) });
-  assert.deepEqual(await detect("axis", { ...r }), { device: "vjoy-1", axis: "z", invert: false });
+  assert.deepEqual(await detect("axis", { ...r }), { device: "vjoy-1", axis: "z", invert: false, name: "vJoy 1" });
 });
 
 test("axis: nothing moved enough within the time -> error, after the full time", async () => {
@@ -74,7 +74,7 @@ test("no game controllers at all", async () => {
 
 test("button: buttons above 32 count (Sub's boost: virtual joystick 1 button 62)", async () => {
   const r = rig({ "vjoy-1": (t) => st({}, t > 0.5 ? [62] : []) });
-  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-1", button: 62 });
+  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-1", button: 62, name: "vJoy 1" });
 });
 
 test("button: first newly pressed; one already held at the start does not count; two at once -> the lowest", async () => {
@@ -82,12 +82,24 @@ test("button: first newly pressed; one already held at the start does not count;
     "vjoy-1": () => st({}, [5]),                                       // held all along
     "vjoy-2": (t) => st({}, t > 0.5 ? [100, 12] : []),
   });
-  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-2", button: 12 });
+  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-2", button: 12, name: "vJoy 2" });
+});
+
+test("button: a device that had not reported yet: its first report is the press, mixed with held toggles (Sub's vJoy 1)", async () => {
+  // measured 2026-12-18: vJoy 1 sent nothing until boost; then [31 49 62], then [31 49] on release (31, 49 = JG toggles)
+  const r = rig({ "vjoy-1": (t) => (t < 0.4 ? null : st({}, t < 0.7 ? [31, 49, 62] : [31, 49])) });
+  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-1", button: 62, name: "vJoy 1" });
+});
+
+test("button: real names come from the controllers (product string)", async () => {
+  const r = rig({ "346e:1101": (t) => st({}, t > 0.2 ? [4] : []) });
+  r.controllers.name = (id) => (id === "346e:1101" ? "MOZA AB6 Base" : id);
+  assert.deepEqual(await detect("button", { ...r }), { device: "346e:1101", button: 4, name: "MOZA AB6 Base" });
 });
 
 test("button: held at the start, let go, pressed again -> counts", async () => {
   const r = rig({ "vjoy-1": (t) => st({}, t < 0.3 || t > 0.6 ? [3] : []) });
-  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-1", button: 3 });
+  assert.deepEqual(await detect("button", { ...r }), { device: "vjoy-1", button: 3, name: "vJoy 1" });
 });
 
 test("button: axes moving do not answer a button detect", async () => {

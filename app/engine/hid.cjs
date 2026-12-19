@@ -12,7 +12,12 @@
 // ReadFile calls checked every tick, never a blocking read. HidHide hides the real devices from this app; the vJoy
 // devices stay visible, and they are what the game sees.
 //
-// Device ids: "vjoy-<n>" for vJoy device n, else "<vid>:<pid>" (plus ":colNN" for a multi-collection device).
+// Device ids: "vjoy-<n>" for vJoy device n, else "<vid>:<pid>" (plus ":colNN" for a multi-collection device), which
+// stays the same whatever order Windows lists them in. Names: "vJoy <n>", else the product string.
+//
+// HidHide: a device HidHide hides is not listed at all (and its other interfaces answer "access denied"). Sub's MOZA
+// AB6 and throttle are hidden from everything but Joystick Gremlin and the game, so SC FFB sees only vJoy there. To
+// read them, add SC FFB (SC FFB.exe; from source, electron.exe) to HidHide's applications list.
 let koffi = null;   // loaded on first use, so the id helpers work without it (tests)
 
 const AXES = ["x", "y", "z", "rx", "ry", "rz", "slider", "dial"];   // generic desktop usages 0x30..0x37
@@ -288,6 +293,15 @@ class Controllers {
   }
 
   has(id) { return [...this.open.values()].some((c) => c.id === id); }
+
+  /** -> the controller's name: "vJoy 1", or the product string ("MOZA AB6 ..."), or its id. */
+  name(id) {
+    for (const c of this.open.values()) if (c.id === id) return c.name;
+    return deviceLabel(id);
+  }
+
+  /** -> [{ id, name }] of the open controllers. */
+  list() { return [...this.open.values()].map((c) => ({ id: c.id, name: c.name })); }
 
   ids() { return [...new Set([...this.open.values()].map((c) => c.id))]; }
 

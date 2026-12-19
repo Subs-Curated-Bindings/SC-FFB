@@ -2,15 +2,25 @@
 // Lists the game controllers SC FFB's flight inputs can see (HID), then prints what changes on them for a while.
 // Read-only: it never sends anything to a device. Safe to run next to the engine and the game.
 // usage: node tools/hid-inputs.cjs [seconds, default 20]
+//        node tools/hid-inputs.cjs --detect button|axis [seconds, default 10]: the settings window's Detect, same code
 const { Controllers, AXIS_LABEL } = require("../engine/hid.cjs");
 
-const seconds = Number(process.argv[2] || 20);
+const detectKind = process.argv[2] === "--detect" ? process.argv[3] : null;
+const seconds = Number(process.argv[detectKind ? 4 : 2] || (detectKind ? 10 : 20));
 const ctl = new Controllers(null);
 ctl.poll(0);
 for (const c of ctl.open.values()) {
   console.log(`${c.id}  ${c.name}: axes ${Object.keys(c.axes).map((a) => AXIS_LABEL[a]).join(" ")}, ${c.buttons} buttons`);
 }
 if (!ctl.open.size) console.log("no game controllers found");
+if (detectKind) {
+  console.log(detectKind === "axis" ? `Detect: pull the stick back or push the throttle forward and hold (${seconds} s)...`
+    : `Detect: press a button and let go (${seconds} s)...`);
+  require("../engine/inputs.cjs").detect(detectKind, { controllers: ctl, seconds })
+    .then((r) => console.log(JSON.stringify(r)))
+    .finally(() => ctl.close());
+  return;
+}
 console.log(`move or press something (${seconds} s)...`);
 
 const last = new Map();   // id -> { axes, buttons }

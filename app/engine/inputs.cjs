@@ -22,8 +22,8 @@ const { AXES, AXIS_LABEL, deviceLabel } = require("./hid.cjs");
 const INPUTS = {
   pitch: { kind: "axis", ask: "Pull the stick all the way back (toward you) and hold it." },
   thrust: { kind: "axis", ask: "Push your forward-thrust axis (throttle or strafe forward) all the way forward and hold it." },
-  brake: { kind: "button", ask: "Press your space brake button." },
-  boost: { kind: "button", ask: "Press your boost button." },
+  brake: { kind: "button", ask: "Press your space brake button and let go." },
+  boost: { kind: "button", ask: "Press your boost button and let go." },
 };
 
 const newControllers = (wanted, opts) => new (require("./hid.cjs").Controllers)(wanted, opts);
@@ -119,20 +119,36 @@ class AxisDetector {
   }
 }
 
-/** The first button pressed that was not already down (at the start, or in the device's first report). */
+/** The first button pressed that was not already down when Detect started.
+ *
+ *  vJoy sends nothing until something on it changes (Sub 2026-12-18: vJoy 1's first report came 50 s after opening,
+ *  with toggle buttons 31 and 49 held all along). So a device's FIRST report during Detect is often the press itself,
+ *  mixed with held toggles, and cannot tell them apart. Those buttons are only "maybe": the one let go first is the
+ *  answer (toggles stay held). A button that appears in a later report is the answer at once. */
 class ButtonDetector {
   constructor(rest = new Map()) {
     this.down = new Map([...rest].map(([id, s]) => [id, new Set(s.buttons)]));
+    this.maybe = new Map();   // device -> buttons in its first report during Detect
     this.found = null;
   }
 
   feed(_t, device, state) {
     if (this.found || !state) return;
     const down = this.down.get(device);
-    if (!down) { this.down.set(device, new Set(state.buttons)); return; }
+    if (!down) {
+      this.down.set(device, new Set(state.buttons));
+      this.maybe.set(device, new Set(state.buttons));
+      return;
+    }
     const fresh = [...state.buttons].filter((b) => !down.has(b));
     if (fresh.length) {
       this.found = { device, button: Math.min(...fresh) };
+      return;
+    }
+    const maybe = this.maybe.get(device);
+    const released = maybe ? [...maybe].filter((b) => !state.buttons.has(b)) : [];
+    if (released.length) {
+      this.found = { device, button: Math.min(...released) };
       return;
     }
     for (const b of down) if (!state.buttons.has(b)) down.delete(b);   // let go: pressing it again counts
@@ -160,7 +176,9 @@ async function detect(kind, { controllers = null, seconds = 5, sleep = (ms) => n
       ctl.poll(t, (id, s) => det.feed(t, id, s));
       if (det.done(t)) break;
     }
-    return det.result() || { error: kind === "axis" ? `No axis moved within ${seconds} seconds.` : `No button pressed within ${seconds} seconds.` };
+    const r = det.result();
+    if (r) return { ...r, name: ctl.name ? ctl.name(r.device) : deviceLabel(r.device) };
+    return { error: kind === "axis" ? `No axis moved within ${seconds} seconds.` : `No button pressed and let go within ${seconds} seconds.` };
   } finally {
     if (!controllers) ctl.close();
   }

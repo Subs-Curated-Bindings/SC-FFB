@@ -100,9 +100,14 @@ inputs say which way. Under **Flight inputs**, click **Detect** next to each one
 SC FFB takes the axis that moved most, or the first button pressed, on any game controller Windows sees. It reads
 every button and axis (vJoy has 128 buttons and 8 axes: X, Y, Z, Rx, Ry, Rz, Slider, Dial). With Joystick Gremlin
 and HidHide, those are the vJoy devices, the same ones the game sees, and **vJoy 1** is Gremlin's virtual joystick 1.
-It sets **Invert** for you when the axis moved the other way; the bar under each one shows what SC FFB reads. If a
-button isn't found, press it again: vJoy only reports a device after something on it changes. Save to use them. For
-now SC FFB only reads these inputs; no force uses them yet.
+It sets **Invert** for you when the axis moved the other way; the bar under each one shows what SC FFB reads. For a
+button, press it and let go: vJoy only reports after something on it changes, so the release is what tells the button
+apart from switches that stay on. Save to use them. For now SC FFB only reads these inputs; no force uses them yet.
+
+The settings list the controllers SC FFB can see. **HidHide** hides a device from every app not on its list, so if
+your stick or throttle isn't there (a MOZA base that only the game and Joystick Gremlin see, for example), open
+HidHide's configuration and add SC FFB on the Applications tab (`SC FFB.exe` in its install folder), then restart
+SC FFB.
 
 ## How it works, and what we learned
 
@@ -167,7 +172,8 @@ npm run dist
   thrust are -1 to 1 (+ = stick pulled back, + = forward thrust), brake and boost 1 or 0, blank when not set up.
   The inputs themselves are `pitch-device`, `pitch-axis`, `pitch-invert`, `thrust-device`, ..., `brake-device`,
   `brake-button`, `boost-device`, `boost-button` (device `vjoy-1` etc., empty = not set up), set by the settings
-  window's Detect. `node tools/hid-inputs.cjs` lists the game controllers SC FFB sees and prints what you move.
+  window's Detect. `node tools/hid-inputs.cjs` lists the game controllers SC FFB sees and prints what you move;
+  `node tools/hid-inputs.cjs --detect button` (or `axis`) runs the settings window's Detect in the terminal.
 - `npm test` runs the unit tests in `app/test/` (Detect's choosing logic, with fake joysticks).
 
 ## Your data

@@ -87,7 +87,8 @@ function buildInputs(values) {
   for (const { name, kind } of flightInputs) {
     const device = values[`${name}-device`];
     const axis = values[`${name}-axis`];
-    learned[name] = !device ? null : kind === "axis" ? (axis in AXIS_LABEL ? { device, axis } : null) : { device, button: values[`${name}-button`] };
+    const dname = values[`${name}-device-name`] || "";
+    learned[name] = !device ? null : kind === "axis" ? (axis in AXIS_LABEL ? { device, name: dname, axis } : null) : { device, name: dname, button: values[`${name}-button`] };
     const detectBtn = el("button", { textContent: "Detect" });
     detectBtn.dataset.input = name;
     detectBtn.addEventListener("click", () => detectInput(name));
@@ -109,7 +110,8 @@ function buildInputs(values) {
 
 function showFound(name) {
   const l = learned[name];
-  $(`${name}-found`).textContent = !l ? "not set" : "axis" in l ? `${deviceLabel(l.device)}, axis ${AXIS_LABEL[l.axis]}` : `${deviceLabel(l.device)}, button ${l.button}`;
+  const dev = l && (l.name || deviceLabel(l.device));
+  $(`${name}-found`).textContent = !l ? "not set" : "axis" in l ? `${dev}, axis ${AXIS_LABEL[l.axis]}` : `${dev}, button ${l.button}`;
 }
 
 /** The settings.json keys for every flight input (device "" = not set up). */
@@ -118,6 +120,7 @@ function inputValues() {
   for (const { name, kind } of flightInputs) {
     const l = learned[name];
     v[`${name}-device`] = l ? l.device : "";
+    v[`${name}-device-name`] = l ? l.name || "" : "";
     if (kind === "axis") {
       if (l) v[`${name}-axis`] = l.axis;
       v[`${name}-invert`] = $(`${name}-invert`).checked;
@@ -142,10 +145,10 @@ async function detectInput(name) {
       return;
     }
     if (kind === "axis") {
-      learned[name] = { device: r.device, axis: r.axis };
+      learned[name] = { device: r.device, name: r.name, axis: r.axis };
       $(`${name}-invert`).checked = r.invert;
     } else {
-      learned[name] = { device: r.device, button: r.button };
+      learned[name] = { device: r.device, name: r.name, button: r.button };
     }
     showFound(name);
     $("input-msg").textContent = `${INPUT_LABEL[name]}: ${$(`${name}-found`).textContent}${r.invert ? " (inverted)" : ""}. Save to use it.`;
@@ -174,6 +177,15 @@ async function readInputs() {
   }
 }
 setInterval(() => { readInputs().catch(() => {}); }, 100);
+
+/** Which game controllers SC FFB can see, every 3 s: a stick hidden by HidHide is simply not there. */
+async function showControllers() {
+  if (!flightInputs.length || document.hidden) return;
+  const list = await window.ffb.listControllers();
+  $("controllers").textContent = list.length ? list.map((c) => c.name).join(", ") : "none";
+}
+setInterval(() => { showControllers().catch(() => {}); }, 3000);
+setTimeout(() => { showControllers().catch(() => {}); }, 300);
 
 $("save").addEventListener("click", async () => {
   $("saved").textContent = "Saving...";

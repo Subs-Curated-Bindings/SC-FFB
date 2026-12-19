@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld("ffb", {
   detectButton: () => ipcRenderer.invoke("settings:detect-button"),
   detectInput: (name) => ipcRenderer.invoke("settings:detect-input", name),
   readInputs: (values) => ipcRenderer.invoke("settings:read-inputs", values),
+  listControllers: () => ipcRenderer.invoke("settings:list-controllers"),
 });

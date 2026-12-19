@@ -282,6 +282,13 @@ ipcMain.handle("settings:read-inputs", (_e, values) => {
   return out;
 });
 
+/** The game controllers SC FFB can see: [{ id, name }]. A device HidHide hides is not in it. */
+ipcMain.handle("settings:list-controllers", () => {
+  const ctl = flightControllers();
+  if (!detecting) ctl.poll(Date.now() / 1000);
+  return ctl.list();
+});
+
 // ---- updates ------------------------------------------------------------------------------------------------
 
 /** GitHub releases of Subs-Curated-Bindings/SC-FFB (package.json build.publish). Only in the installed app, and
