@@ -25,6 +25,9 @@ const AXES = ["x", "y", "z", "rx", "ry", "rz", "slider", "dial"];   // generic d
 const AXIS_LABEL = { x: "X", y: "Y", z: "Z", rx: "Rx", ry: "Ry", rz: "Rz", slider: "Slider", dial: "Dial" };
 const GAME = [4, 5, 8];   // joystick, gamepad, multi-axis controller
 const HIDP_OK = 0x110000, STATUS_PENDING = 0x103n, ERROR_IO_PENDING = 997;
+// Read buffers whose cancel had not finished when the device was closed. Windows may still write into them, so they
+// must never be freed: kept here for the life of the process (a few bytes, and only if a driver ignores the cancel).
+const abandoned = [];
 
 /** "vjoy-1" -> "vJoy 1" (Joystick Gremlin calls it virtual joystick 1); other ids as they are. */
 const deviceLabel = (id) => (/^vjoy-\d+$/.test(id) ? `vJoy ${id.slice(5)}` : id);
@@ -62,7 +65,7 @@ function api() {
     CloseHandle: k32.func("bool __stdcall CloseHandle(void *h)"),
     ReadFile: k32.func("bool __stdcall ReadFile(void *h, void *buf, uint32 n, void *got, void *ov)"),
     CancelIoEx: k32.func("bool __stdcall CancelIoEx(void *h, void *ov)"),
-    GetOverlappedResult: k32.func("bool __stdcall GetOverlappedResult(void *h, void *ov, _Out_ uint32 *n, bool wait)"),
+    GetOverlappedResultEx: k32.func("bool __stdcall GetOverlappedResultEx(void *h, void *ov, _Out_ uint32 *n, uint32 ms, bool alertable)"),
     GetLastError: k32.func("uint32 __stdcall GetLastError()"),
     GetAttributes: hid.func("bool __stdcall HidD_GetAttributes(void *h, _Inout_ SCFFB_HIDD_ATTRIBUTES *a)"),
     GetPreparsed: hid.func("bool __stdcall HidD_GetPreparsedData(void *h, _Out_ void **pp)"),
@@ -234,11 +237,15 @@ class Controller {
     if (newest) this.state = this.decode(newest);
   }
 
+  /** Cancels the read in flight and closes the device. Waits at most 500 ms for the cancel: a stop must never hang on
+   *  a driver that does not answer it (if it doesn't, the buffers are kept alive, never freed). */
   close() {
     const a = api();
     if (this.pending) {
       a.CancelIoEx(this.h, this.ov);
-      a.GetOverlappedResult(this.h, this.ov, [0], true);   // wait for the cancel before freeing the buffers
+      if (!a.GetOverlappedResultEx(this.h, this.ov, [0], 500, false) && this.ov.readBigUInt64LE(0) === STATUS_PENDING) {
+        abandoned.push(this.buf, this.ov);
+      }
       this.pending = false;
     }
     a.CloseHandle(this.h);

@@ -396,6 +396,27 @@ if (require.main === module) {
       process.exit(1);
     }
   });
-  if (port) port.on("message", (m) => { if (m.data && m.data.type === "stop") stop(); });
+  if (port) {
+    port.on("message", (m) => { if (m.data && m.data.type === "stop") stop(); });
+    // The app can die without sending "stop" (killed, crashed). Measured 2026-12-18 with Electron 43: a force-killed
+    // app takes its engine with it within 0.5 s, before any of this runs. In case it ever doesn't, an engine whose
+    // app is gone stops the base and exits instead of running on unseen: the port closing, or the app's process gone
+    // (checked every 2 s; a killed parent may never close the port).
+    const parent = process.ppid;
+    let orphan = false;
+    const orphaned = (why) => {
+      if (orphan) return;
+      orphan = true;
+      log(`the app is gone (${why}): stopping`);
+      stop();
+    };
+    log(`engine: process ${process.pid}, started by the app's process ${parent}`);
+    port.on("close", () => orphaned("its message port closed"));
+    const watch = setInterval(() => {
+      try { process.kill(parent, 0); } catch (e) { if (e.code === "ESRCH") orphaned(`process ${parent} ended`); }
+    }, 2000);
+    watch.unref();
+    ctl.done.then(() => clearInterval(watch));
+  }
   ctl.done.then(() => setImmediate(() => process.exit(0)));
 }
