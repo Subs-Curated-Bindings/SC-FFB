@@ -138,6 +138,43 @@ docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0
   over the threshold (`g_impact` = lower of the last two); 4.10 replays unchanged. `g_meter.max` resets to 0 on a
   new ship (respawn); spawning read 11.7 G. Flares and chaff felt and logged.
 
+### G-LOC on 5.0 (2026-12-18, three Arena Commander flights with screen video, synced by flares)
+
+- **No blackout field.** Nothing in the feed says the pilot is graying, blacked out or redded out. `actor.vitals.heart_rate`
+  stays at 59-61 bpm even at 20 G; health, oxygen and body temperature never move. The only mention is `ifcs_g_safe`'s
+  comment ("limited to prevent pilot blackout/redout"). So SC FFB's heartbeat runs on a model.
+- **No orientation.** `types.proto` (SDK 5.0.4) has no attitude, quaternion, angular rate or acceleration vector.
+  `heading` and `vertical_speed_indicator` don't move in space. So the feed can't tell a pull (black) from a push (red),
+  or a retro-thrust stop from a flip-and-burn. The player's own inputs can: see Flight inputs in the README.
+- **`g_meter.current`** is the same number as the HUD's G readout, and it tops out at **20.6** (the HUD shows 20.6 too).
+  During a 20.6 G boost the speed slope read 11-15 G, so the meter is not pure fore-aft G.
+- **G-safe doesn't keep you awake.** It held through 30 s of 8.4-13.3 G (5:47:40-5:48:13 PM CT) and Sub blacked out.
+  Holding boost switches G-safe off, which is why boost looked like it mattered: it lets the ship pull more G
+  (space brake: 4.1 G held, 5.8 G boosted).
+- **What blacks you out** (video measured frame by frame; black = RGB ~1,1,1, each black is grayed first and lasts
+  4.0-5.75 s): G across the flight path over ~10.5 G, forward G over ~11 G, braking over ~3.5 G (slow: red first, black
+  after ~17 s at 5.8 G). They add into one pool. Strain carries over: it drains fastest at 0 G and barely at 10 G, and
+  pulling hard right after waking blacks you out again in 1-2 s (seen three times).
+- **Model** (systems.cjs `_strain`): fitted to all three flights, it catches 14 of 16 blackouts with 1 false call (the first
+  model: 8 of 16, 9 false). What it can't get: two 5:45 PM pulls with nearly the same G, one black and one gray only.
+  Full fit, per-event table and sync notes: the gloc-fit write-up in the session notes, and the data in
+  `.recycle/2026-12-18/sc-ffb-gloc/` (temporary).
+
+### Reading the pilot's inputs (2026-12-18, Sub's PC: Joystick Gremlin into vJoy, real devices behind HidHide)
+
+- **winmm** (`joyGetPosEx`) sees only 32 buttons and 6 axes. vJoy has 128 buttons and 8 axes, so JG grip buttons above
+  32 (boost on button 62) are invisible to it. The engine reads flight inputs through **hid.dll** instead; the fire
+  buttons still use winmm.
+- **Star Citizen flies by vJoy only** (StarCitizen.exe isn't on HidHide's list), so read vJoy, not the real stick. The
+  AB6 and the VKB throttle are hidden from SC FFB anyway.
+- **vJoy only reports on change** (`HidD_GetInputReport` fails, error 50), so a device reads blank until something on it
+  moves. A moving stick sends ~1,000 reports/s. JG toggles (31 and 49) stay held all the time.
+- **Electron refuses `koffi.view` buffers** ("This runtime does not support external buffers"); plain Node allows them.
+  Read HID reports into Node Buffers.
+- **A force-killed app (Stop-Process -Force) left its engine stuck exiting** four times on Sub's PC (one thread, ~440
+  handles, vJoy handles open, no CPU, unkillable until reboot). It couldn't be reproduced with `--fake`, so the MOZA SDK
+  side is the suspect. Quit the app from the tray (or `electron . --quit`) instead.
+
 ### Before 5.0.205
 
 **5.0 PTU serves no feed** (2026-12-03, builds 5.0.203.36261 and .46557). With `GRPC_CLIENT_SERVER_ENABLED=true`

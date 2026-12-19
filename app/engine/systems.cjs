@@ -44,7 +44,7 @@ class Systems {
     this.qt = false; this.last_qdrv = null; this.qt_upd = 0.0; this.qt_t = 0.0;
     this.nav = null; this.mm_t = null; this.mm_upd = 0.0;
     this.strain = 0.0; this.strain_t = null; this.next_beat = 0.0; this.straining = false;
-    this.out_t = null; this.blacked = false;
+    this.out_t = null; this.blacked = false; this.strain_ready = false;
     // the heartbeat as the stream overlay shows it (read-only for overlay.cjs): bpm null when no heartbeat,
     // beats counts every lub-dub sent to the stick so a page can pulse in step
     this.heart = { strain: 0.0, bpm: null, out: false, beats: 0 };
@@ -194,30 +194,34 @@ class Systems {
 
   /** G strain: the pilot's heartbeat in the stick as a blackout comes on, pounding through it and slowing as they
    *  come round (Sub, 2026-12-18). The feed has no blackout or consciousness field, and its heart rate stays at
-   *  59-61 bpm even at 20 G, so strain is modelled, fitted to a recorded flight with the screen measured frame by
-   *  frame (FINDINGS: "G-LOC on 5.0"). Strain only builds while G-safe is not holding (G-safe keeps you conscious),
-   *  and the direction matters: forward boost above 12 G (the G meter tops out at 20.6, so this uses the real speed
-   *  change), braking above only 4 G, turning (the G load flight.cjs works out) above 7 G. Fitted to two
-   *  recordings: 20 G forward for ~3.5 s, ~5.6 G braking for 6 s and ~11-13 G pulling up for ~3 s all blacked
-   *  Sub out; 15 G forward for 2.5 s did not. At 1.0 the model says you are out: the game
-   *  holds the screen black 4-7 s, so the heartbeat stays at full for 5 s, then fades as strain drains (~0.1/s). */
+   *  59-61 bpm even at 20 G, so strain is modelled: fitted to three recorded flights with the screen measured frame
+   *  by frame (FINDINGS: "G-LOC on 5.0"). It comes from G alone, not from boost or G-safe (G-safe held through 30 s of
+   *  8-13 G and Sub still blacked out). Three feeds fill one pool: G across the flight path (pull, push or yaw: the
+   *  G meter less the speed change) above 10.5 G, speeding up above 11 G, and braking above 3.5 G (slow: red first,
+   *  black after ~17 s at 5.8 G). Below 10.5 G it drains, fastest at 0 G (0.4/s); above, it creeps up. At 1.0 the
+   *  model says you are out: heartbeat at full for 4.5 s (the game held the screen black 4-6 s), then strain drops to
+   *  0.6, so pulling hard again right away blacks out again in 1-2 s, as it did for Sub. */
   _strain(now, ready) {
     const args = this.args, out = this.out;
     const dt = this.strain_t === null ? 0 : pyMin(0.25, now - this.strain_t);
     this.strain_t = now;
-    const a = S.accel_s / 9.81; // + speeding up, - slowing down
-    // over 25 G is a crash (the G meter itself tops out at 20.6): damage.cjs knocks for it, it is not a G-LOC
-    const rate = !ready || S.gsafe || S.g > 25 ? 0
-      : pyMax(0, a - 12) / 16 + pyMax(0, -a - 4) / 8 + pyMax(0, S.turn_g - 7) / 10;
-    if (this.out_t !== null && now - this.out_t > 5.0) this.out_t = null;
-    if (this.out_t === null) this.strain = clamp(this.strain + (rate > 0 ? dt * rate : -dt * 0.1));
+    if (ready && !this.strain_ready) this.strain = 0.0; // back in the seat (a respawn reads as a giant brake)
+    this.strain_ready = ready;
+    const a = S.accel_s / 9.81, ar = S.accel_raw / 9.81; // + speeding up, - slowing down
+    const pull = Math.sqrt(pyMax(0, S.g * S.g - ar * ar));
+    const feed = pyMax(0, pull - 10.5) / 20 + pyMax(0, a - 11) / 25 + pyMax(0, -a - 3.5) / 40;
+    // over 25 G is a crash or a teleport (the G meter itself tops out at 20.6): damage.cjs knocks for it, not a G-LOC
+    const d = !ready || S.g > 25 || Math.abs(a) > 25 || Math.abs(ar) > 25 ? -0.4
+      : feed > 0 ? feed : 0.4 * (S.g / 10.5 - 1);
+    if (this.out_t !== null && now - this.out_t > 4.5) { this.out_t = null; this.strain = pyMin(this.strain, 0.6); }
+    if (this.out_t === null) this.strain = clamp(this.strain + dt * d);
     if (this.strain >= 1.0 && this.out_t === null && !this.blacked) {
       log(`G-LOC: blacked out (model): heartbeat at full`); this.out_t = now; this.blacked = true;
     }
-    if (this.strain < 0.5) this.blacked = false;
-    const on = this.strain > (this.straining ? 0.3 : 0.5);
+    if (this.strain < 0.95) this.blacked = false;
+    const on = this.strain > (this.straining ? 0.2 : 0.3);
     if (on !== this.straining) {
-      log(on ? `G STRAIN: heartbeat (${fixed(S.g, 1)} G: ${fixed(a, 1, true)} along the flight path, ${fixed(S.turn_g, 1)} turning)` : "G strain eased");
+      log(on ? `G STRAIN: heartbeat (${fixed(S.g, 1)} G: ${fixed(pull, 1)} across the flight path, ${fixed(a, 1, true)} along it)` : "G strain eased");
       this.straining = on;
     }
     if (on && now >= this.next_beat) { // lub-dub, quicker and harder as the strain builds

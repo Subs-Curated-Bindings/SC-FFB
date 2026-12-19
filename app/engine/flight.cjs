@@ -24,6 +24,7 @@ class Flight {
   constructor(args, out, trigger) {
     this.args = args; this.out = out; this.trigger = trigger;
     this.speeds = new Deque(15);                 // ~0.3 s at 50 Hz
+    this.window = [];                            // [time, speed] over the last 0.75 s, for the G-strain model
     this.accel_s = 0.0; this.accel_t = 0.0;
     this.last_refresh = 0.0;
     this.was_ready = false; this.spool = null;   // spool = [start time, "up" | "down"]
@@ -41,9 +42,14 @@ class Flight {
   measure(now) {
     if (inQt(now)) { // quantum: a speed jump of thousands of m/s is not acceleration you feel
       this.speeds.clear();
+      this.window = [];
       this.accel_s = 0.0;
     }
     this.speeds.append([now, S.speed]);
+    const w = this.window;
+    w.push([now, S.speed]);
+    while (now - w[0][0] > 0.75) w.shift();
+    S.accel_raw = w.length > 2 && now - w[0][0] > 0.1 ? (S.speed - w[0][1]) / (now - w[0][0]) : 0.0;
     let accel = 0.0;
     const sp = this.speeds, first = sp[0], last = sp[sp.length - 1];
     if (sp.length > 2 && last[0] - first[0] > 0.1) accel = (last[1] - first[1]) / (last[0] - first[0]);
@@ -141,7 +147,6 @@ class Flight {
     const rawG = ready && !qt ? pyMax(Math.hypot(lat, S.vert) / 9.81, S.g - 1 - Math.abs(accel_s) / 9.81) : 0.0;
     this.turn_s += (rawG - this.turn_s) * 0.4; // ~0.5 s smoothing: raw jumped 0 -> 9.5 -> 0 G within a second
     const turnG = this.turn_s;
-    S.turn_g = turnG; // for the G-strain heartbeat (systems.cjs)
     const dx = args.stick_x === "yaw" ? Math.abs(this.trigger.x) : 0.0;
     const dy = Math.abs(this.trigger.y);
     const shareY = dx + dy > 0.05 ? dy / (dx + dy) : 1.0;
