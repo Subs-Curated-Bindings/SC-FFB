@@ -97,10 +97,12 @@ inputs say which way. Under **Flight inputs**, click **Detect** next to each one
 - **Forward thrust:** push your throttle (or strafe-forward axis) all the way forward.
 - **Space brake** and **Boost** (optional): press the button.
 
-SC FFB takes the axis that moved most, or the first button pressed, on any joystick Windows sees (behind Joystick
-Gremlin and HidHide, that's the vJoy devices, the same ones the game sees). It sets **Invert** for you when the axis
-moved the other way; the bar under each one shows what SC FFB reads. Save to use them. For now SC FFB only reads
-these inputs; no force uses them yet.
+SC FFB takes the axis that moved most, or the first button pressed, on any game controller Windows sees. It reads
+every button and axis (vJoy has 128 buttons and 8 axes: X, Y, Z, Rx, Ry, Rz, Slider, Dial). With Joystick Gremlin
+and HidHide, those are the vJoy devices, the same ones the game sees, and **vJoy 1** is Gremlin's virtual joystick 1.
+It sets **Invert** for you when the axis moved the other way; the bar under each one shows what SC FFB reads. If a
+button isn't found, press it again: vJoy only reports a device after something on it changes. Save to use them. For
+now SC FFB only reads these inputs; no force uses them yet.
 
 ## How it works, and what we learned
 
@@ -163,8 +165,9 @@ npm run dist
 - `--input-log inputs.csv` (JavaScript engine only) writes the flight inputs and the stick's x/y about 20 times a
   second, with UTC `HH:MM:SS.mmm` times, to line up with the game's telemetry and screen recordings. Pitch and
   thrust are -1 to 1 (+ = stick pulled back, + = forward thrust), brake and boost 1 or 0, blank when not set up.
-  The inputs themselves are `pitch-joy`, `pitch-axis`, `pitch-invert`, `thrust-joy`, ..., `brake-joy`,
-  `brake-button`, `boost-joy`, `boost-button` (joystick -1 = not set up), set by the settings window's Detect.
+  The inputs themselves are `pitch-device`, `pitch-axis`, `pitch-invert`, `thrust-device`, ..., `brake-device`,
+  `brake-button`, `boost-device`, `boost-button` (device `vjoy-1` etc., empty = not set up), set by the settings
+  window's Detect. `node tools/hid-inputs.cjs` lists the game controllers SC FFB sees and prints what you move.
 - `npm test` runs the unit tests in `app/test/` (Detect's choosing logic, with fake joysticks).
 
 ## Your data

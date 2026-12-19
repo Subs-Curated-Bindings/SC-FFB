@@ -156,7 +156,7 @@ function openSettings() {
   settingsWin.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
   settingsWin.webContents.on("will-navigate", (e, url) => { e.preventDefault(); external(url); });
   settingsWin.loadFile(path.join(__dirname, "settings.html"));
-  settingsWin.on("closed", () => { settingsWin = null; });
+  settingsWin.on("closed", () => { settingsWin = null; closeControllers(); });
 }
 
 /** Defaults and help text come from the engine's own flag table, so the window cannot drift from the engine. */
@@ -164,8 +164,8 @@ function readSettings() {
   const { STRENGTHS } = require("../engine/bridge.cjs");
   const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "",
     overlay: false, "overlay-port": 2943,
-    "pitch-joy": -1, "pitch-axis": "y", "pitch-invert": false, "thrust-joy": -1, "thrust-axis": "z", "thrust-invert": false,
-    "brake-joy": -1, "brake-button": 1, "boost-joy": -1, "boost-button": 1 };
+    "pitch-device": "", "pitch-axis": "y", "pitch-invert": false, "thrust-device": "", "thrust-axis": "z", "thrust-invert": false,
+    "brake-device": "", "brake-button": 1, "boost-device": "", "boost-button": 1 };
   for (const [name, def] of STRENGTHS) defaults[name] = def;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* first run: defaults */ }
@@ -188,6 +188,8 @@ ipcMain.handle("settings:save", async (_e, values) => {
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* new file */ }
   const out = { ...saved, ...values };
+  // flight inputs were winmm joystick ids before they moved to HID (vjoy-1 etc.): drop the old keys
+  for (const n of ["pitch", "thrust", "brake", "boost"]) delete out[`${n}-joy`];
   if (!out["game-dir"]) delete out["game-dir"];
   if (!out.passphrase) delete out.passphrase;
   fs.writeFileSync(settingsFile(), JSON.stringify(out, null, 2) + "\n");
@@ -239,9 +241,22 @@ ipcMain.handle("settings:detect-button", async () => {
   return { error: "No button held for a second within 15 seconds." };
 });
 
-/** Flight inputs > Detect: watches every joystick for 5 s and returns the axis that moved most from where it rested
- *  ({ joy, axis, invert }: invert when it moved the negative way for "pull back" / "forward"), or the first button
- *  newly pressed ({ joy, button }). Reads only (winmm). The choosing logic is engine/inputs.cjs, tested in test/. */
+/** Flight inputs: one set of HID game controllers (engine/hid.cjs), open while the settings window is, read by the live
+ *  readout and by Detect. Every button (vJoy: 128) and axis (X..Dial); devices by id, vjoy-1 = Joystick Gremlin's
+ *  virtual joystick 1. Reads only. */
+let controllers = null;
+const flightControllers = () => {
+  if (!controllers) controllers = new (require("../engine/hid.cjs").Controllers)(null);
+  return controllers;
+};
+function closeControllers() {
+  if (controllers) controllers.close();
+  controllers = null;
+}
+
+/** Detect: watches every game controller for 5 s and returns the axis that moved most from where it rested
+ *  ({ device, axis, invert }: invert when it moved the negative way for "pull back" / "forward"), or the first button
+ *  newly pressed ({ device, button }). The choosing logic is engine/inputs.cjs, tested in test/. */
 let detecting = false;
 ipcMain.handle("settings:detect-input", async (_e, name) => {
   const { INPUTS, detect } = require("../engine/inputs.cjs");
@@ -249,26 +264,21 @@ ipcMain.handle("settings:detect-input", async (_e, name) => {
   if (detecting) return { error: "Already detecting." };
   detecting = true;
   try {
-    return await detect(INPUTS[name].kind, { seconds: 5 });
+    return await detect(INPUTS[name].kind, { controllers: flightControllers(), seconds: 5 });
   } finally {
     detecting = false;
   }
 });
 
 /** Flight inputs' live readout: each input's value as the engine reads it (-1..1, true/false, null = not readable). */
-let joyRead = null;
 ipcMain.handle("settings:read-inputs", (_e, values) => {
-  const { INPUTS, config, value, joyReader } = require("../engine/inputs.cjs");
-  if (!joyRead) joyRead = joyReader();
+  const { INPUTS, config, value } = require("../engine/inputs.cjs");
+  const ctl = flightControllers();
+  if (!detecting) ctl.poll(Date.now() / 1000);
   const args = {};
   for (const [k, v] of Object.entries(values || {})) args[k.replace(/-/g, "_")] = v;
-  const readings = new Map(), out = {};
-  for (const name of Object.keys(INPUTS)) {
-    const cfg = config(args, name);
-    if (!cfg || cfg.joy > 15) { out[name] = null; continue; }
-    if (!readings.has(cfg.joy)) readings.set(cfg.joy, joyRead(cfg.joy));
-    out[name] = value(cfg, readings.get(cfg.joy));
-  }
+  const out = {};
+  for (const name of Object.keys(INPUTS)) out[name] = value(config(args, name), ctl.state((config(args, name) || {}).device));
   return out;
 });
 

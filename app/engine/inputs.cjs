@@ -4,18 +4,21 @@
 // red-out) looks the same as a flip-and-burn (eyeballs in, blackout), and a pull-up the same as a push-over. These
 // inputs say which way the pilot is pulling. Today they are only read and logged (--input-log); no force uses them yet.
 //
-// Every input is a Windows joystick id (0-15) read through winmm joyGetPosEx, like the fire buttons (guns.cjs
-// Trigger). Behind Joystick Gremlin + HidHide those are the vJoy devices, which is what the game sees too.
+// Inputs are read from the HID API (hid.cjs): every button (vJoy: 128) and axis (X Y Z Rx Ry Rz Slider Dial). winmm,
+// which the fire buttons still use, stops at 32 buttons and 6 axes, and Joystick Gremlin profiles put grip buttons
+// higher (Sub: boost = virtual joystick 1 button 62). Behind Joystick Gremlin + HidHide the devices are vJoy's,
+// named the way JG names them: vjoy-1 = "virtual joystick 1".
 //
-// Settings (settings.json or flags), -1 joystick = not set up:
-//   pitch-joy, pitch-axis (x y z r u v), pitch-invert      -1..1, + = stick pulled back
-//   thrust-joy, thrust-axis, thrust-invert                  -1..1, + = forward thrust
-//   brake-joy, brake-button (1-32)                          true while held
-//   boost-joy, boost-button                                 true while held
+// Settings (settings.json or flags), device "" = not set up:
+//   pitch-device, pitch-axis (x y z rx ry rz slider dial), pitch-invert   -1..1, + = stick pulled back
+//   thrust-device, thrust-axis, thrust-invert                             -1..1, + = forward thrust
+//   brake-device, brake-button (1-128)                                    true while held
+//   boost-device, boost-button                                            true while held
+// A value is null until its device has sent a report: vJoy only reports when Joystick Gremlin changes something.
 const fs = require("fs");
 const { log } = require("./common.cjs");
+const { AXES, AXIS_LABEL, deviceLabel } = require("./hid.cjs");
 
-const AXES = ["x", "y", "z", "r", "u", "v"];   // winmm's names, in JOYINFOEX order
 const INPUTS = {
   pitch: { kind: "axis", ask: "Pull the stick all the way back (toward you) and hold it." },
   thrust: { kind: "axis", ask: "Push your forward-thrust axis (throttle or strafe forward) all the way forward and hold it." },
@@ -23,133 +26,116 @@ const INPUTS = {
   boost: { kind: "button", ask: "Press your boost button." },
 };
 
-/** winmm axis reading 0..65535 -> -1..1, the same scale as guns.cjs Trigger's stick x/y. */
-const norm = (raw) => Math.max(-1, Math.min(1, (raw - 32768) / 32768));
+const newControllers = (wanted, opts) => new (require("./hid.cjs").Controllers)(wanted, opts);
 
-/** -> (id) => { x, y, z, r, u, v, buttons } | null. Lazy, so tests can run without winmm. */
-function joyReader() {
-  const { winmm } = require("./guns.cjs");
-  const { joyGetPosEx } = winmm();
-  return (id) => {
-    const info = { dwSize: 52, dwFlags: 0xff, x: 0, y: 0, z: 0, r: 0, u: 0, v: 0, dwButtons: 0, dwButtonNumber: 0, dwPOV: 0, r1: 0, r2: 0 };
-    if (joyGetPosEx(id, info) !== 0) return null;
-    return { x: info.x, y: info.y, z: info.z, r: info.r, u: info.u, v: info.v, buttons: info.dwButtons >>> 0 };
-  };
-}
-
-/** One input's setup from args (dest names, e.g. args.pitch_joy) -> { joy, axis, invert } / { joy, button } / null. */
+/** One input's setup from args (dest names, e.g. args.pitch_device) -> { device, axis, invert } / { device, button } / null. */
 function config(args, name) {
-  const joy = args[`${name}_joy`];
-  if (joy === undefined || joy === null || joy < 0) return null;
+  const device = args[`${name}_device`];
+  if (typeof device !== "string" || !device) return null;
   if (INPUTS[name].kind === "axis") {
     const axis = AXES.includes(args[`${name}_axis`]) ? args[`${name}_axis`] : null;
-    return axis ? { joy, axis, invert: !!args[`${name}_invert`] } : null;
+    return axis ? { device, axis, invert: !!args[`${name}_invert`] } : null;
   }
   const button = args[`${name}_button`];
-  return button >= 1 && button <= 32 ? { joy, button } : null;
+  return Number.isInteger(button) && button >= 1 && button <= 128 ? { device, button } : null;
 }
 
-/** An input's value from its joystick's reading: -1..1 for an axis, true/false for a button, null if unread. */
-function value(cfg, reading) {
-  if (!cfg || !reading) return null;
+/** An input's value from its device's state ({ axes, buttons }): -1..1 for an axis, true/false for a button, null if
+ *  the device has not reported (or has no such axis). */
+function value(cfg, state) {
+  if (!cfg || !state) return null;
   if ("axis" in cfg) {
-    const v = norm(reading[cfg.axis]);
+    const v = state.axes[cfg.axis];
+    if (v === undefined) return null;
     return cfg.invert ? -v : v;
   }
-  return !!((reading.buttons >>> (cfg.button - 1)) & 1);
+  return state.buttons.has(cfg.button);
 }
 
 const describe = (cfg) => (!cfg ? "not set" : "axis" in cfg
-  ? `joystick ${cfg.joy} axis ${cfg.axis.toUpperCase()}${cfg.invert ? " inverted" : ""}` : `joystick ${cfg.joy} button ${cfg.button}`);
+  ? `${deviceLabel(cfg.device)} axis ${AXIS_LABEL[cfg.axis]}${cfg.invert ? " inverted" : ""}` : `${deviceLabel(cfg.device)} button ${cfg.button}`);
 
-/** Reads every set-up input once a tick. pitch/thrust -1..1, brake/boost true/false, null when not set up or not
- *  readable. A joystick that does not answer is tried again every 3 s, not every tick. */
+/** Reads every set-up input once a tick. pitch/thrust -1..1, brake/boost true/false, null when not set up, not found
+ *  or not reported yet. A missing device is looked for again every 3 s. */
 class Inputs {
-  constructor(args, read = null) {
+  constructor(args, controllers = null) {
     this.cfg = {};
     for (const name of Object.keys(INPUTS)) this.cfg[name] = config(args, name);
-    this.any = Object.values(this.cfg).some(Boolean);
-    this.read = this.any ? read || joyReader() : null;
+    const wanted = new Set(Object.values(this.cfg).filter(Boolean).map((c) => c.device));
+    this.ctl = wanted.size ? controllers || newControllers(wanted, { log }) : null;
+    this.wanted = wanted;
     this.pitch = this.thrust = this.brake = this.boost = null;
-    this.retry = new Map();   // joy -> time to try again
+    this.missing = new Set();
     log(`inputs: ${Object.keys(INPUTS).map((n) => `${n} ${describe(this.cfg[n])}`).join(", ")}`);
   }
 
   tick(now) {
-    if (!this.any) return;
-    const readings = new Map();
-    for (const [name, cfg] of Object.entries(this.cfg)) {
-      if (!cfg) continue;
-      if (!readings.has(cfg.joy)) {
-        let r = null;
-        if (!(this.retry.get(cfg.joy) > now)) {
-          r = this.read(cfg.joy);
-          if (r === null) {
-            if (!this.retry.has(cfg.joy)) log(`inputs: joystick ${cfg.joy} NOT FOUND (trying every 3 s)`);
-            this.retry.set(cfg.joy, now + 3.0);
-          } else if (this.retry.has(cfg.joy)) {
-            log(`inputs: joystick ${cfg.joy} found`);
-            this.retry.delete(cfg.joy);
-          }
-        }
-        readings.set(cfg.joy, r);
-      }
-      this[name] = value(cfg, readings.get(cfg.joy));
+    if (!this.ctl) return;
+    this.ctl.poll(now);
+    for (const id of this.wanted) {
+      const here = this.ctl.has(id);
+      if (!here && !this.missing.has(id)) { this.missing.add(id); log(`inputs: ${deviceLabel(id)} NOT FOUND (looking every 3 s)`); }
+      if (here) this.missing.delete(id);
     }
+    for (const [name, cfg] of Object.entries(this.cfg)) if (cfg) this[name] = value(cfg, this.ctl.state(cfg.device));
   }
+
+  close() { if (this.ctl) this.ctl.close(); }
 }
 
-// ---- Detect (Settings): which joystick, axis or button the pilot just moved -------------------------------------
+// ---- Detect (Settings): which device, axis or button the pilot just moved ----------------------------------------
 
 const MIN_MOVE = 0.3;    // -1..1 units (15% of travel): less than this is not an answer
 const GOOD_MOVE = 0.6;   // once the leader has moved this far, keep watching SETTLE s more (it may still grow), then answer
 const SETTLE = 0.5;
 
-/** Feed it every joystick's reading; it keeps, per joystick and axis, the biggest move from where it rested. */
+/** Feed it every report; it keeps, per device and axis, the biggest move from where it rested. A device's rest is its
+ *  state when Detect started, or its first report if it had not reported before. */
 class AxisDetector {
-  constructor(rest) {          // rest: Map joy -> reading, taken before the pilot moves
-    this.rest = rest;
-    this.best = null;          // { joy, axis, moved, sign }
+  constructor(rest = new Map()) {   // rest: Map device -> state
+    this.rest = new Map([...rest].map(([id, s]) => [id, { ...s.axes }]));
+    this.best = null;               // { device, axis, moved, sign }
     this.goodAt = null;
   }
 
-  feed(t, joy, reading) {
-    const rest = this.rest.get(joy);
-    if (!rest || !reading) return;
-    for (const axis of AXES) {
-      const d = norm(reading[axis]) - norm(rest[axis]);
-      if (!this.best || Math.abs(d) > this.best.moved) this.best = { joy, axis, moved: Math.abs(d), sign: Math.sign(d) };
+  feed(t, device, state) {
+    if (!state) return;
+    const rest = this.rest.get(device);
+    if (!rest) { this.rest.set(device, { ...state.axes }); return; }
+    for (const [axis, v] of Object.entries(state.axes)) {
+      if (rest[axis] === undefined) continue;
+      const d = v - rest[axis];
+      if (!this.best || Math.abs(d) > this.best.moved) this.best = { device, axis, moved: Math.abs(d), sign: Math.sign(d) };
     }
     if (this.goodAt === null && this.best && this.best.moved >= GOOD_MOVE) this.goodAt = t;
   }
 
   done(t) { return this.goodAt !== null && t - this.goodAt >= SETTLE; }
 
-  /** -> { joy, axis, invert } (invert: it moved negative when asked for the + direction), or null. */
+  /** -> { device, axis, invert } (invert: it moved negative when asked for the + direction), or null. */
   result() {
     const b = this.best;
-    return b && b.moved >= MIN_MOVE ? { joy: b.joy, axis: b.axis, invert: b.sign < 0 } : null;
+    return b && b.moved >= MIN_MOVE ? { device: b.device, axis: b.axis, invert: b.sign < 0 } : null;
   }
 }
 
-/** The first button pressed that was not already down when Detect started. */
+/** The first button pressed that was not already down (at the start, or in the device's first report). */
 class ButtonDetector {
-  constructor(rest) {          // rest: Map joy -> reading
-    this.down = new Map();
-    for (const [joy, r] of rest) this.down.set(joy, r.buttons >>> 0);
+  constructor(rest = new Map()) {
+    this.down = new Map([...rest].map(([id, s]) => [id, new Set(s.buttons)]));
     this.found = null;
   }
 
-  feed(_t, joy, reading) {
-    if (this.found || !reading || !this.down.has(joy)) return;
-    const b = reading.buttons >>> 0;
-    const fresh = (b & ~this.down.get(joy)) >>> 0;
-    if (fresh) {
-      let button = 1;
-      while (!((fresh >>> (button - 1)) & 1)) button++;
-      this.found = { joy, button };
+  feed(_t, device, state) {
+    if (this.found || !state) return;
+    const down = this.down.get(device);
+    if (!down) { this.down.set(device, new Set(state.buttons)); return; }
+    const fresh = [...state.buttons].filter((b) => !down.has(b));
+    if (fresh.length) {
+      this.found = { device, button: Math.min(...fresh) };
+      return;
     }
-    this.down.set(joy, (this.down.get(joy) & b) >>> 0);   // a button held at the start counts once it is let go and pressed
+    for (const b of down) if (!state.buttons.has(b)) down.delete(b);   // let go: pressing it again counts
   }
 
   done() { return this.found !== null; }
@@ -157,21 +143,27 @@ class ButtonDetector {
   result() { return this.found; }
 }
 
-/** Watches joysticks 0-15 for up to `seconds` and returns what moved: { joy, axis, invert } or { joy, button }, or
- *  { error }. sleep and clock are swappable for tests. */
-async function detect(kind, { read = joyReader(), seconds = 5, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clock = () => Date.now() / 1000 } = {}) {
-  const rest = new Map();
-  for (let id = 0; id < 16; id++) { const r = read(id); if (r) rest.set(id, r); }
-  if (!rest.size) return { error: "No joysticks found." };
-  const det = kind === "axis" ? new AxisDetector(rest) : new ButtonDetector(rest);
-  const end = clock() + seconds;
-  while (clock() < end) {
-    await sleep(20);
-    const t = clock();
-    for (const id of rest.keys()) det.feed(t, id, read(id));
-    if (det.done(t)) break;
+/** Watches every game controller for up to `seconds` and returns what moved: { device, axis, invert } or
+ *  { device, button }, or { error }. controllers (hid.cjs Controllers, or a fake), sleep and clock are swappable. */
+async function detect(kind, { controllers = null, seconds = 5, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clock = () => Date.now() / 1000 } = {}) {
+  const ctl = controllers || newControllers(null);
+  try {
+    ctl.poll(clock());
+    if (!ctl.ids().length) return { error: "No game controllers found." };
+    const rest = new Map();
+    for (const id of ctl.ids()) { const s = ctl.state(id); if (s) rest.set(id, s); }
+    const det = kind === "axis" ? new AxisDetector(rest) : new ButtonDetector(rest);
+    const end = clock() + seconds;
+    while (clock() < end) {
+      await sleep(20);
+      const t = clock();
+      ctl.poll(t, (id, s) => det.feed(t, id, s));
+      if (det.done(t)) break;
+    }
+    return det.result() || { error: kind === "axis" ? `No axis moved within ${seconds} seconds.` : `No button pressed within ${seconds} seconds.` };
+  } finally {
+    if (!controllers) ctl.close();
   }
-  return det.result() || { error: kind === "axis" ? `No axis moved within ${seconds} seconds.` : `No button pressed within ${seconds} seconds.` };
 }
 
 // ---- --input-log: the inputs at ~20 Hz, for lining up with the game's telemetry and screen recordings --------------
@@ -208,4 +200,4 @@ class InputLog {
   }
 }
 
-module.exports = { AXES, INPUTS, Inputs, InputLog, AxisDetector, ButtonDetector, detect, config, value, describe, joyReader, utcStamp, norm };
+module.exports = { AXES, AXIS_LABEL, INPUTS, Inputs, InputLog, AxisDetector, ButtonDetector, detect, config, value, describe, deviceLabel, utcStamp };

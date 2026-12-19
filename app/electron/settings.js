@@ -4,7 +4,10 @@ const $ = (id) => document.getElementById(id);
 const pct = (v) => `${Math.round(v * 100)}%`;
 let strengthNames = [], lanAddress = "127.0.0.1";
 let flightInputs = [];   // [{ name, kind, ask }] from the engine (inputs.cjs INPUTS)
-const learned = {};      // name -> { joy, axis } | { joy, button } | null
+const learned = {};      // name -> { device, axis } | { device, button } | null
+const AXIS_LABEL = { x: "X", y: "Y", z: "Z", rx: "Rx", ry: "Ry", rz: "Rz", slider: "Slider", dial: "Dial" };
+/** vjoy-1 -> "vJoy 1" (Joystick Gremlin's virtual joystick 1); other devices by their id. */
+const deviceLabel = (id) => (/^vjoy-\d+$/.test(id) ? `vJoy ${id.slice(5)}` : id);
 const INPUT_LABEL = { pitch: "Stick pitch", thrust: "Forward thrust", brake: "Space brake", boost: "Boost (optional)" };
 
 function overlayUrl() {
@@ -82,8 +85,9 @@ function buildInputs(values) {
   const box = $("flight-inputs");
   box.textContent = "";
   for (const { name, kind } of flightInputs) {
-    const joy = values[`${name}-joy`];
-    learned[name] = joy >= 0 ? (kind === "axis" ? { joy, axis: values[`${name}-axis`] } : { joy, button: values[`${name}-button`] }) : null;
+    const device = values[`${name}-device`];
+    const axis = values[`${name}-axis`];
+    learned[name] = !device ? null : kind === "axis" ? (axis in AXIS_LABEL ? { device, axis } : null) : { device, button: values[`${name}-button`] };
     const detectBtn = el("button", { textContent: "Detect" });
     detectBtn.dataset.input = name;
     detectBtn.addEventListener("click", () => detectInput(name));
@@ -105,15 +109,15 @@ function buildInputs(values) {
 
 function showFound(name) {
   const l = learned[name];
-  $(`${name}-found`).textContent = !l ? "not set" : "axis" in l ? `joystick ${l.joy}, axis ${String(l.axis).toUpperCase()}` : `joystick ${l.joy}, button ${l.button}`;
+  $(`${name}-found`).textContent = !l ? "not set" : "axis" in l ? `${deviceLabel(l.device)}, axis ${AXIS_LABEL[l.axis]}` : `${deviceLabel(l.device)}, button ${l.button}`;
 }
 
-/** The settings.json keys for every flight input (joystick -1 = not set up). */
+/** The settings.json keys for every flight input (device "" = not set up). */
 function inputValues() {
   const v = {};
   for (const { name, kind } of flightInputs) {
     const l = learned[name];
-    v[`${name}-joy`] = l ? l.joy : -1;
+    v[`${name}-device`] = l ? l.device : "";
     if (kind === "axis") {
       if (l) v[`${name}-axis`] = l.axis;
       v[`${name}-invert`] = $(`${name}-invert`).checked;
@@ -138,10 +142,10 @@ async function detectInput(name) {
       return;
     }
     if (kind === "axis") {
-      learned[name] = { joy: r.joy, axis: r.axis };
+      learned[name] = { device: r.device, axis: r.axis };
       $(`${name}-invert`).checked = r.invert;
     } else {
-      learned[name] = { joy: r.joy, button: r.button };
+      learned[name] = { device: r.device, button: r.button };
     }
     showFound(name);
     $("input-msg").textContent = `${INPUT_LABEL[name]}: ${$(`${name}-found`).textContent}${r.invert ? " (inverted)" : ""}. Save to use it.`;

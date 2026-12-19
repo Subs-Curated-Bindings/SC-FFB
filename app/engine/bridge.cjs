@@ -115,16 +115,16 @@ function parseArgs(argv) {
     overlay: { type: "flag", def: false, help: "stream overlay: serve a page + live feed of the stick and its forces on the LAN, for an OBS browser source" },
     "overlay-port": { type: "int", def: 2943, help: "stream overlay port" },
     // the pilot's own inputs (Settings > Flight inputs, Detect): read and logged only, no force uses them yet
-    "pitch-joy": { type: "int", def: -1, help: "Windows joystick id of the stick's pitch axis (-1 = not set up)" },
-    "pitch-axis": { type: "choice", choices: AXES, def: "y", help: "pitch axis (winmm name)" },
+    "pitch-device": { type: "str", def: "", help: "game controller of the stick's pitch axis, e.g. vjoy-1 (Joystick Gremlin's virtual joystick 1); empty = not set up" },
+    "pitch-axis": { type: "choice", choices: AXES, def: "y", help: "pitch axis" },
     "pitch-invert": { type: "flag", def: false, help: "pitch reads negative when the stick is pulled back" },
-    "thrust-joy": { type: "int", def: -1, help: "Windows joystick id of the forward/back thrust axis (-1 = not set up)" },
-    "thrust-axis": { type: "choice", choices: AXES, def: "z", help: "forward/back thrust axis (winmm name)" },
+    "thrust-device": { type: "str", def: "", help: "game controller of the forward/back thrust axis (empty = not set up)" },
+    "thrust-axis": { type: "choice", choices: AXES, def: "z", help: "forward/back thrust axis" },
     "thrust-invert": { type: "flag", def: false, help: "thrust reads negative for forward" },
-    "brake-joy": { type: "int", def: -1, help: "Windows joystick id of the space brake button (-1 = not set up)" },
-    "brake-button": { type: "int", def: 1, help: "space brake button (1-32)" },
-    "boost-joy": { type: "int", def: -1, help: "Windows joystick id of the boost button (-1 = not set up)" },
-    "boost-button": { type: "int", def: 1, help: "boost button (1-32)" },
+    "brake-device": { type: "str", def: "", help: "game controller of the space brake button (empty = not set up)" },
+    "brake-button": { type: "int", def: 1, help: "space brake button (1-128)" },
+    "boost-device": { type: "str", def: "", help: "game controller of the boost button (empty = not set up)" },
+    "boost-button": { type: "int", def: 1, help: "boost button (1-128)" },
     "input-log": { type: "str", def: null, help: "write the learned inputs + stick x/y to this CSV at ~20 Hz (UTC HH:MM:SS.mmm)" },
   });
   const byFlag = {};
@@ -255,7 +255,7 @@ function run(argv, hooks = {}) {
   const args = parseArgs(argv);
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
-  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null;
+  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null, inputs = null;
   const done = new Promise((r) => { resolveDone = r; });
 
   /** The one way out: stop-all on the base, SDK shut, logged. Safe to call twice and from a crash. */
@@ -266,6 +266,7 @@ function run(argv, hooks = {}) {
     if (loopTimer) clearTimeout(loopTimer);
     if (feed) feed.close();
     if (inputLog) inputLog.close();
+    if (inputs) inputs.close();
     try {
       if (out && out.fb) out.fb.close();
     } finally {
@@ -319,7 +320,7 @@ function run(argv, hooks = {}) {
     const trigger = new Trigger(args.fire_joy);
     const flight = new Flight(args, out, trigger), guns = new Guns(args, out, trigger);
     const damage = new Damage(args, out), cms = new Countermeasures(args, out), systems = new Systems(args, out);
-    const inputs = new Inputs(args);   // pitch / thrust / brake / boost: which way a G pull goes (not used by forces yet)
+    inputs = new Inputs(args);   // pitch / thrust / brake / boost: which way a G pull goes (not used by forces yet)
     if (args.input_log) {
       try { inputLog = new InputLog(args.input_log); } catch (e) { log(`input log: cannot write ${args.input_log} (${e.message})`); }
     }
