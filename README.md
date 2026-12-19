@@ -87,6 +87,21 @@ by default on port 2943. In OBS, add a **Browser** source with the URL the setti
 private networks: allow it. The overlay is read-only and only carries the stick position, the forces and those
 event names: never your passphrase, name, location or anything else from the game.
 
+### Flight inputs
+
+The game tells SC FFB how hard a G pull is, but not which way it goes: a retro-thrust stop (thrown forward, red-out)
+looks the same as a flip-and-burn (pushed into the seat, blackout), and a pull-up the same as a push-over. Your own
+inputs say which way. Under **Flight inputs**, click **Detect** next to each one and move or press it within 5 seconds:
+
+- **Stick pitch:** pull the stick all the way back.
+- **Forward thrust:** push your throttle (or strafe-forward axis) all the way forward.
+- **Space brake** and **Boost** (optional): press the button.
+
+SC FFB takes the axis that moved most, or the first button pressed, on any joystick Windows sees (behind Joystick
+Gremlin and HidHide, that's the vJoy devices, the same ones the game sees). It sets **Invert** for you when the axis
+moved the other way; the bar under each one shows what SC FFB reads. Save to use them. For now SC FFB only reads
+these inputs; no force uses them yet.
+
 ## How it works, and what we learned
 
 - `telemetry.py` reads the feed. `schema.py` reads the feed's schema out of your `StarCitizen.exe`.
@@ -145,6 +160,12 @@ npm run dist
 - `npm run dist` builds the installer in `app/release/`, without MOZA's SDK. It publishes nothing.
 - `--fake` logs every base command instead of sending it, in both the engine and the app.
 - `node app/tools/compare-logs.cjs before.log after.log` compares two replay logs (see `tests/README.md`).
+- `--input-log inputs.csv` (JavaScript engine only) writes the flight inputs and the stick's x/y about 20 times a
+  second, with UTC `HH:MM:SS.mmm` times, to line up with the game's telemetry and screen recordings. Pitch and
+  thrust are -1 to 1 (+ = stick pulled back, + = forward thrust), brake and boost 1 or 0, blank when not set up.
+  The inputs themselves are `pitch-joy`, `pitch-axis`, `pitch-invert`, `thrust-joy`, ..., `brake-joy`,
+  `brake-button`, `boost-joy`, `boost-button` (joystick -1 = not set up), set by the settings window's Detect.
+- `npm test` runs the unit tests in `app/test/` (Detect's choosing logic, with fake joysticks).
 
 ## Your data
 

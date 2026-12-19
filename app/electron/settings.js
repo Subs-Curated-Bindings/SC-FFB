@@ -3,6 +3,9 @@
 const $ = (id) => document.getElementById(id);
 const pct = (v) => `${Math.round(v * 100)}%`;
 let strengthNames = [], lanAddress = "127.0.0.1";
+let flightInputs = [];   // [{ name, kind, ask }] from the engine (inputs.cjs INPUTS)
+const learned = {};      // name -> { joy, axis } | { joy, button } | null
+const INPUT_LABEL = { pitch: "Stick pitch", thrust: "Forward thrust", brake: "Space brake", boost: "Boost (optional)" };
 
 function overlayUrl() {
   $("overlay-url").textContent = `http://${lanAddress}:${parseInt($("overlay-port").value, 10) || 2943}/`;
@@ -16,7 +19,9 @@ function slider(id) {
 }
 
 async function load() {
-  const { values, strengths, auth, lan } = await window.ffb.get();
+  const { values, strengths, auth, lan, inputs } = await window.ffb.get();
+  flightInputs = inputs;
+  buildInputs(values);
   lanAddress = lan;
   strengthNames = strengths.map((s) => s.name);
   const box = $("strengths");
@@ -61,8 +66,110 @@ function collect() {
   v.passphrase = $("passphrase").value.trim();
   v.overlay = $("overlay").checked;
   v["overlay-port"] = parseInt($("overlay-port").value, 10) || 2943;
+  Object.assign(v, inputValues());
   return v;
 }
+
+// ---- flight inputs ------------------------------------------------------------------------------------------
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+
+function buildInputs(values) {
+  const box = $("flight-inputs");
+  box.textContent = "";
+  for (const { name, kind } of flightInputs) {
+    const joy = values[`${name}-joy`];
+    learned[name] = joy >= 0 ? (kind === "axis" ? { joy, axis: values[`${name}-axis`] } : { joy, button: values[`${name}-button`] }) : null;
+    const detectBtn = el("button", { textContent: "Detect" });
+    detectBtn.dataset.input = name;
+    detectBtn.addEventListener("click", () => detectInput(name));
+    const clearBtn = el("button", { textContent: "Clear" });
+    clearBtn.addEventListener("click", () => { learned[name] = null; showFound(name); });
+    const line = el("div", { className: "inline" }, el("span", { className: "found", id: `${name}-found` }), detectBtn);
+    if (kind === "axis") {
+      const inv = el("input", { type: "checkbox", id: `${name}-invert`, checked: !!values[`${name}-invert`] });
+      line.append(el("label", {}, inv, " Invert"));
+    }
+    line.append(clearBtn);
+    const live = kind === "axis"
+      ? el("div", { className: "inline", style: "margin-top:4px" }, el("div", { className: "meter" }, el("div", { className: "bar", id: `${name}-bar` })), el("span", { className: "now", id: `${name}-now` }))
+      : el("div", { className: "inline", style: "margin-top:4px" }, el("span", { className: "lamp", id: `${name}-lamp` }), el("span", { className: "now", id: `${name}-now` }));
+    box.append(el("div", { className: "row wide" }, el("label", { textContent: INPUT_LABEL[name] || name }), el("div", {}, line, live)));
+    showFound(name);
+  }
+}
+
+function showFound(name) {
+  const l = learned[name];
+  $(`${name}-found`).textContent = !l ? "not set" : "axis" in l ? `joystick ${l.joy}, axis ${String(l.axis).toUpperCase()}` : `joystick ${l.joy}, button ${l.button}`;
+}
+
+/** The settings.json keys for every flight input (joystick -1 = not set up). */
+function inputValues() {
+  const v = {};
+  for (const { name, kind } of flightInputs) {
+    const l = learned[name];
+    v[`${name}-joy`] = l ? l.joy : -1;
+    if (kind === "axis") {
+      if (l) v[`${name}-axis`] = l.axis;
+      v[`${name}-invert`] = $(`${name}-invert`).checked;
+    } else if (l) {
+      v[`${name}-button`] = l.button;
+    }
+  }
+  return v;
+}
+
+let detecting = false;
+async function detectInput(name) {
+  if (detecting) return;
+  detecting = true;
+  for (const b of document.querySelectorAll("[data-input]")) b.disabled = true;
+  const { kind, ask } = flightInputs.find((i) => i.name === name);
+  $("input-msg").textContent = `${ask} (5 seconds)`;
+  try {
+    const r = await window.ffb.detectInput(name);
+    if (r.error) {
+      $("input-msg").textContent = r.error;
+      return;
+    }
+    if (kind === "axis") {
+      learned[name] = { joy: r.joy, axis: r.axis };
+      $(`${name}-invert`).checked = r.invert;
+    } else {
+      learned[name] = { joy: r.joy, button: r.button };
+    }
+    showFound(name);
+    $("input-msg").textContent = `${INPUT_LABEL[name]}: ${$(`${name}-found`).textContent}${r.invert ? " (inverted)" : ""}. Save to use it.`;
+  } finally {
+    detecting = false;
+    for (const b of document.querySelectorAll("[data-input]")) b.disabled = false;
+  }
+}
+
+/** Live readout, 10 times a second, of what the engine would read with the settings on screen. */
+async function readInputs() {
+  if (!flightInputs.length || document.hidden) return;
+  const now = await window.ffb.readInputs(inputValues());
+  for (const { name, kind } of flightInputs) {
+    const v = now[name];
+    if (kind === "axis") {
+      const bar = $(`${name}-bar`);
+      const w = v === null ? 0 : Math.abs(v) * 50;
+      bar.style.width = `${w}%`;
+      bar.style.left = v !== null && v < 0 ? `${50 - w}%` : "50%";
+      $(`${name}-now`).textContent = v === null ? "" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
+    } else {
+      $(`${name}-lamp`).classList.toggle("on", v === true);
+      $(`${name}-now`).textContent = v === null ? "" : v ? "pressed" : "";
+    }
+  }
+}
+setInterval(() => { readInputs().catch(() => {}); }, 100);
 
 $("save").addEventListener("click", async () => {
   $("saved").textContent = "Saving...";

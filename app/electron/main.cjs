@@ -163,7 +163,9 @@ function openSettings() {
 function readSettings() {
   const { STRENGTHS } = require("../engine/bridge.cjs");
   const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "",
-    overlay: false, "overlay-port": 2943 };
+    overlay: false, "overlay-port": 2943,
+    "pitch-joy": -1, "pitch-axis": "y", "pitch-invert": false, "thrust-joy": -1, "thrust-axis": "z", "thrust-invert": false,
+    "brake-joy": -1, "brake-button": 1, "boost-joy": -1, "boost-button": 1 };
   for (const [name, def] of STRENGTHS) defaults[name] = def;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* first run: defaults */ }
@@ -176,6 +178,7 @@ function readSettings() {
     file: settingsFile(),
     auth: status && status.auth ? status.auth : "",
     lan: require("../engine/overlay.cjs").lanAddress(),
+    inputs: Object.entries(require("../engine/inputs.cjs").INPUTS).map(([name, { kind, ask }]) => ({ name, kind, ask })),
   };
 }
 
@@ -234,6 +237,39 @@ ipcMain.handle("settings:detect-button", async () => {
     if (latest && now - latest.since >= HOLD_MS) return { joy: latest.joy, button: latest.button };
   }
   return { error: "No button held for a second within 15 seconds." };
+});
+
+/** Flight inputs > Detect: watches every joystick for 5 s and returns the axis that moved most from where it rested
+ *  ({ joy, axis, invert }: invert when it moved the negative way for "pull back" / "forward"), or the first button
+ *  newly pressed ({ joy, button }). Reads only (winmm). The choosing logic is engine/inputs.cjs, tested in test/. */
+let detecting = false;
+ipcMain.handle("settings:detect-input", async (_e, name) => {
+  const { INPUTS, detect } = require("../engine/inputs.cjs");
+  if (!Object.prototype.hasOwnProperty.call(INPUTS, name)) return { error: "Unknown input." };
+  if (detecting) return { error: "Already detecting." };
+  detecting = true;
+  try {
+    return await detect(INPUTS[name].kind, { seconds: 5 });
+  } finally {
+    detecting = false;
+  }
+});
+
+/** Flight inputs' live readout: each input's value as the engine reads it (-1..1, true/false, null = not readable). */
+let joyRead = null;
+ipcMain.handle("settings:read-inputs", (_e, values) => {
+  const { INPUTS, config, value, joyReader } = require("../engine/inputs.cjs");
+  if (!joyRead) joyRead = joyReader();
+  const args = {};
+  for (const [k, v] of Object.entries(values || {})) args[k.replace(/-/g, "_")] = v;
+  const readings = new Map(), out = {};
+  for (const name of Object.keys(INPUTS)) {
+    const cfg = config(args, name);
+    if (!cfg || cfg.joy > 15) { out[name] = null; continue; }
+    if (!readings.has(cfg.joy)) readings.set(cfg.joy, joyRead(cfg.joy));
+    out[name] = value(cfg, readings.get(cfg.joy));
+  }
+  return out;
 });
 
 // ---- updates ------------------------------------------------------------------------------------------------

@@ -20,6 +20,7 @@
 //   --fuel        low-fuel coughs, boost stuttering and running dry   --quantum  quantum travel entry / drone / exit
 //   --master      hard ceiling for every force
 //   --overlay     stream overlay: a page + live feed of the stick and its forces for OBS (port --overlay-port)
+//   --input-log   CSV of the pilot's learned inputs (pitch, thrust, brake, boost) + stick x/y at ~20 Hz (inputs.cjs)
 //
 // usage: node engine/bridge.cjs [flags] [--dry] [--fake] [--data <dir>]
 //   Stop with Ctrl+C or by killing it: forces end within 0.6 s.
@@ -64,6 +65,7 @@ const { Countermeasures } = require("./countermeasures.cjs");
 const { Damage } = require("./damage.cjs");
 const { Flight } = require("./flight.cjs");
 const { Guns, Trigger } = require("./guns.cjs");
+const { Inputs, InputLog, AXES } = require("./inputs.cjs");
 const { Systems } = require("./systems.cjs");
 const { random, pct } = require("./py.cjs");
 const { S } = telemetry;
@@ -112,6 +114,18 @@ function parseArgs(argv) {
     log: { type: "str", def: null, help: "log file (tests write their own) (default: <data>/sc-ffb.log)" },
     overlay: { type: "flag", def: false, help: "stream overlay: serve a page + live feed of the stick and its forces on the LAN, for an OBS browser source" },
     "overlay-port": { type: "int", def: 2943, help: "stream overlay port" },
+    // the pilot's own inputs (Settings > Flight inputs, Detect): read and logged only, no force uses them yet
+    "pitch-joy": { type: "int", def: -1, help: "Windows joystick id of the stick's pitch axis (-1 = not set up)" },
+    "pitch-axis": { type: "choice", choices: AXES, def: "y", help: "pitch axis (winmm name)" },
+    "pitch-invert": { type: "flag", def: false, help: "pitch reads negative when the stick is pulled back" },
+    "thrust-joy": { type: "int", def: -1, help: "Windows joystick id of the forward/back thrust axis (-1 = not set up)" },
+    "thrust-axis": { type: "choice", choices: AXES, def: "z", help: "forward/back thrust axis (winmm name)" },
+    "thrust-invert": { type: "flag", def: false, help: "thrust reads negative for forward" },
+    "brake-joy": { type: "int", def: -1, help: "Windows joystick id of the space brake button (-1 = not set up)" },
+    "brake-button": { type: "int", def: 1, help: "space brake button (1-32)" },
+    "boost-joy": { type: "int", def: -1, help: "Windows joystick id of the boost button (-1 = not set up)" },
+    "boost-button": { type: "int", def: 1, help: "boost button (1-32)" },
+    "input-log": { type: "str", def: null, help: "write the learned inputs + stick x/y to this CSV at ~20 Hz (UTC HH:MM:SS.mmm)" },
   });
   const byFlag = {};
   for (const [name, s] of Object.entries(spec)) {
@@ -241,7 +255,7 @@ function run(argv, hooks = {}) {
   const args = parseArgs(argv);
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
-  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null;
+  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null;
   const done = new Promise((r) => { resolveDone = r; });
 
   /** The one way out: stop-all on the base, SDK shut, logged. Safe to call twice and from a crash. */
@@ -251,6 +265,7 @@ function run(argv, hooks = {}) {
     telemetry.stop();
     if (loopTimer) clearTimeout(loopTimer);
     if (feed) feed.close();
+    if (inputLog) inputLog.close();
     try {
       if (out && out.fb) out.fb.close();
     } finally {
@@ -304,6 +319,10 @@ function run(argv, hooks = {}) {
     const trigger = new Trigger(args.fire_joy);
     const flight = new Flight(args, out, trigger), guns = new Guns(args, out, trigger);
     const damage = new Damage(args, out), cms = new Countermeasures(args, out), systems = new Systems(args, out);
+    const inputs = new Inputs(args);   // pitch / thrust / brake / boost: which way a G pull goes (not used by forces yet)
+    if (args.input_log) {
+      try { inputLog = new InputLog(args.input_log); } catch (e) { log(`input log: cannot write ${args.input_log} (${e.message})`); }
+    }
     if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, systems, args }));
     let lastShip = null, nextLook = 0.0, lastStatus = null;
 
@@ -326,6 +345,8 @@ function run(argv, hooks = {}) {
         }
         flight.measure(now);
         guns.tick(now, live, flight.last_refresh);
+        inputs.tick(now);
+        if (inputLog) inputLog.tick(now, inputs, trigger);
         damage.tick(now, live, fresh);
         cms.tick(now, live);
         damage.warning(now);
