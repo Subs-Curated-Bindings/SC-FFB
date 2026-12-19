@@ -13,18 +13,92 @@ Seen in the 2026-12-02 recording (LIVE 4.10):
 - hydrogen_fuel reads low for a moment while a ship powers up, so low fuel only counts after 3 s of flight-ready.
 - Quantum travel: see telemetry.py (ESP + G-safe off, G exactly 0, speed frozen). Seen once, on a Galaxy. The
   qdrv warning only shows the drive is armed (NOMINAL in nav mode) and quantum_fuel always reads 0.
-NEVER SEEN TO CHANGE, so wired from the schema and untested: ifcs_coupled (decoupled), the cool and pwr warnings.
+ifcs_coupled (decoupled) follows the pilot's toggle (Constellation Mk V, 2026-12-13). NEVER SEEN TO CHANGE, so
+wired from the schema and untested: the cool and pwr warnings.
 Doors and the ramp are NOT in the LIVE feed (doors.open_state is always UNSPECIFIED), so they cannot be felt.
 """
 import collections
 import math
+import json
+import os
 import random
+import statistics
 
 import moza
 from common import clamp, log
 from telemetry import S
 
 GEAR = {1: "retracted", 2: "deploying", 3: "deployed", 4: "retracting"}
+# TOUCHDOWN, ported from starcitizen-moza-ffb (bench-tuned on an AB6, checked against recorded landings at
+# 0.9 / 1.7 / 2.3 / 3.9 m/s sink on a Constellation). Strengths are fractions of --landing.
+# - curve < 1: front-loaded, so normal landings keep their punch and the top of the range is saved for slams
+# - the impact gets LONGER as well as stronger with sink rate: same peak, more weight
+# - slams (struts run out of travel) add a second hit after the rebound; hard landings add a shudder
+TD = {
+    "min_sink": 0.5,                  # m/s: below this, no thump (as before)
+    "soft_sink": 0.3, "hard_sink": 6.5, "curve": 0.6,
+    "soft": 0.3, "hard": 1.0,         # impact strength range (x --landing)
+    "ms": (45, 110),                  # impact length range
+    "rebound": 0.4, "rebound_delay": 0.11, "rebound_ms": 40,
+    "bottom_above": 5.0, "bottom": (0.7, 0.08, 80),          # (fraction of impact, delay after rebound s, ms)
+    "shudder_above": 2.0, "shudder_max_sink": 9.0,
+    "shudder": (0.25, 80, 350), "shudder_max": (0.5, 110, 1100),   # (strength x --landing, period ms, ms)
+    "cooldown": 0.6,                  # bounces closer together than this count as one touchdown
+}
+# GEAR, ported from starcitizen-moza-ffb (tuned in game on the Hornet F7A, 315p and Constellation). Each cycle has
+# three phases: DOORS "duh-dum" (two quick pulses when travel starts from rest), STRUT "brrrrrRRRR" (a 25 Hz buzz
+# that builds over the travel, so it peaks at the lock) and LOCK "THUMP". Strengths are fractions of --landing.
+# The build-up needs the travel time in advance: it comes from ship-timings.json (learned per ship and kept, so
+# only the very first cycle of a new ship is a guess). Start, lock and reversal are synced to the feed (+/-1 frame).
+GEAR_FX = {
+    "doors": [(0.4, 30, 0.11), (0.56, 35, 0.0)],   # (strength, ms, delay before the next one s)
+    "strut": (0.14, 40),                          # vibration strength at RAMP 1.0, period ms (25 Hz)
+    "ramp": (0.5, 1.3),                           # strut strength x this, from travel start to the lock
+    "lock": {3: (1.0, 50), 1: (0.8, 50)},         # deployed / retracted: (strength, ms); both push forward
+    "reverse": (0.4, 40),                         # reversed mid-travel: one bump, the buzz keeps going
+    "guess_s": 4.0,                               # travel time until this ship has been measured
+}
+TIMINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ship-timings.json")
+TIMING_SAMPLES = 20                               # newest measurements kept per ship and part
+
+
+class ShipTimings:
+    """Gear / VTOL travel seconds per ship class, kept in ship-timings.json (same format as ship_timings.py):
+    {"<class_name>": {"gear": median, "vtol": median, "samples": {"gear": [...], "vtol": [...]}}}"""
+
+    def __init__(self, path=TIMINGS):
+        self.path, self.data = path, {}
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.data = json.load(f)
+            log(f"ship timings: {len(self.data)} ships from {os.path.basename(path)}")
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as e:
+            log(f"ship timings: can't read {path} ({e}), starting fresh")
+
+    def get(self, ship, part):
+        return (self.data.get(ship) or {}).get(part)
+
+    def learn(self, ship, part, seconds):
+        if not ship or not 0.3 <= seconds <= 15:
+            return
+        entry = self.data.setdefault(ship, {})
+        samples = entry.setdefault("samples", {}).setdefault(part, [])
+        samples.append(round(seconds, 2))
+        del samples[:-TIMING_SAMPLES]
+        old, entry[part] = entry.get(part), round(statistics.median(samples), 2)
+        log(f"ship timings: {ship} {part} {seconds:.2f} s -> {entry[part]:.2f} s from {len(samples)} cycle(s)"
+            + (f" (was {old:.2f})" if old is not None else " (new)"))
+        try:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, indent=1, sort_keys=True)
+            os.replace(tmp, self.path)
+        except OSError as e:
+            log(f"ship timings: can't save {self.path} ({e})")
+
+
 # roughness per warning: (strength at MINOR, strength at MAJOR, period range ms). Damaged thrusters run lumpy, a
 # damaged power plant surges slowly, heat is a fine fast shimmer. thr MAJOR = thrusters locked, not damage: 0.
 ROUGH = {"thr": (0.25, 0.0, (35, 90)), "pwr": (0.2, 0.4, (80, 140)), "cool": (0.15, 0.35, (18, 28))}
@@ -44,11 +118,17 @@ class Systems:
         self.felt = set()                                # warnings being felt (for the log)
         self.next_sputter, self.boost_was, self.coughs = 0.0, False, []
         self.qt, self.last_qdrv, self.qt_upd, self.qt_t = False, None, 0.0, 0.0
+        self.last_touch = -1e9
+        self.timings = ShipTimings()
+        self.travel = None                               # gear travel: (start time, expected s, clean?) or None
 
     def tick(self, now, live, ready):
         args, out = self.args, self.out
         if not live:
             self.ship = None
+            if self.travel is not None:                  # out of the seat / menu mid-travel: no buzz left on
+                self.travel = None
+                self._strut(now)
             return
         if S.ship != self.ship:                          # new ship / back in the seat: take its state as it is
             self.ship, self.landed, self.gear, self.coupled = S.ship, S.landed, S.gear, S.coupled
@@ -58,35 +138,24 @@ class Systems:
         self.vsi.append(S.vsi)
         self.ready_t = (self.ready_t or now) if ready else None
 
-        # touchdown: a thump forward and a small rebound, harder the faster you were sinking
+        # touchdown: a thump forward and a rebound, harder AND longer the faster you were sinking (see TD)
         if S.landed and not self.landed:
             sink = max(0.0, -min(self.vsi))
             log(f"touchdown: sinking {sink:.1f} m/s")
-            if sink > 0.5:
-                st = args.landing * clamp(0.35 + sink / 8)
-                out.queue += [(now, st, 90, "y", 1), (now + 0.12, st * 0.4, 70, "y", -1)]
+            if sink > TD["min_sink"] and now - self.last_touch >= TD["cooldown"]:
+                self._touchdown(now, sink)
+            self.last_touch = now
         self.landed = S.landed
 
-        # landing gear: a motor whirr while it moves, a clunk when it locks
+        # landing gear: doors, a strut buzz that builds into the lock, a thump when it locks (see GEAR_FX)
         if S.gear != self.gear and S.gear in GEAR and self.gear in GEAR:
-            log(f"landing gear {GEAR[S.gear]}")
-            if S.gear in (2, 4):
-                self.mech_until = now + 4.0
-            else:
-                self.mech_until = 0.0
-                out.queue.append((now, args.landing * 0.5, 70, "y", 1 if S.gear == 3 else -1))
+            self._gear_change(now, self.gear, S.gear)
+        elif S.gear not in (2, 4):
+            self.travel = None                           # left the seat / lost the field: no buzz
         self.gear = S.gear
-        if now < self.mech_until:
-            if now - self.mech_upd >= 0.25 or not out.on.get("mech"):
-                out.periodic("mech", args.landing * 0.25, 70)
-                self.mech_upd = now
-                out.on["mech"] = True
-        elif out.on.get("mech"):
-            if out.fb:
-                out.fb.effect_op(out.fx["mech"], moza.OP_STOP)
-            out.on["mech"] = False
+        self._strut(now)
 
-        # decoupled (untested): two clicks going decoupled, one coming back; flight.py loosens the spring
+        # decoupled: two clicks going decoupled, one coming back; flight.py loosens the spring
         if S.coupled != self.coupled:
             log("DECOUPLED: looser stick" if not S.coupled else "coupled")
             for k in range(1 if S.coupled else 2):
@@ -98,6 +167,80 @@ class Systems:
         self._strain(now, ready)
         if S.mm_spooled is not None:
             self._master_mode(now)
+
+    def _gear_change(self, now, old, new):
+        g, out, st = GEAR_FX, self.out, self.args.landing
+        if new in (2, 4):                                # starts moving
+            if old in (2, 4):                            # reversed mid-travel: one bump, timing no longer clean
+                out.queue.append((now, st * g["reverse"][0], g["reverse"][1], "y", 1))
+                start = self.travel[0] if self.travel else now
+                self.travel = (now, max(0.3, now - start), False)    # swing back over what was travelled
+                log(f"landing gear {GEAR[new]} (reversed)")
+            else:                                        # from rest: the doors
+                t = now
+                for strength, ms, gap in g["doors"]:
+                    out.queue.append((t, st * strength, ms, "y", 1))
+                    t += gap
+                expected = self.timings.get(S.ship, "gear")
+                self.travel = (now, expected or g["guess_s"], True)
+                log(f"landing gear {GEAR[new]}: travel {self.travel[1]:.2f} s"
+                    + (" (learned)" if expected else " (guess, will be measured)"))
+            out.queue.sort(key=lambda e: e[0])
+        else:                                            # locked
+            if self.travel and self.travel[2] and old in (2, 4):
+                self.timings.learn(S.ship, "gear", now - self.travel[0])
+            self.travel = None
+            strength, ms = g["lock"].get(new, (0.0, 0))
+            if strength:
+                out.queue.append((now, st * strength, ms, "y", 1))
+                out.queue.sort(key=lambda e: e[0])
+            log(f"landing gear {GEAR[new]}")
+
+    def _strut(self, now):
+        """The strut buzz on the mech effect: started once, reshaped (not restarted) as it builds."""
+        out, g = self.out, GEAR_FX
+        if self.travel is None:
+            self.mech_until = 0.0
+            if out.on.get("mech"):
+                if out.fb:
+                    out.fb.effect_op(out.fx["mech"], moza.OP_STOP)
+                out.on["mech"] = False
+            return
+        start, expected, _ = self.travel
+        progress = clamp((now - start) / expected)
+        lo, hi = g["ramp"]
+        mag = self.args.landing * g["strut"][0] * (lo + (hi - lo) * progress)
+        self.mech_until = now + 1.0                      # the touchdown shudder leaves the mech effect alone
+        if not out.on.get("mech"):
+            # lifetime covers the expected travel plus slack; it ends by itself if a stop is ever lost
+            out.periodic("mech", mag, g["strut"][1], duration=int(min(15.0, expected * 1.5 + 1.0) * 1000))
+            out.on["mech"], self.mech_upd = True, now
+        elif now - self.mech_upd >= 0.1:
+            out.periodic("mech", mag, g["strut"][1], duration=int(min(15.0, expected * 1.5 + 1.0) * 1000), start=False)
+            self.mech_upd = now
+
+    def _touchdown(self, now, sink):
+        """Impact, rebound, bottom-out on slams, shudder on hard landings. All timed through out.queue."""
+        t, out, st = TD, self.out, self.args.landing
+        f = clamp((sink - t["soft_sink"]) / (t["hard_sink"] - t["soft_sink"])) ** t["curve"]
+        impact = st * (t["soft"] + f * (t["hard"] - t["soft"]))
+        ms = int(t["ms"][0] + f * (t["ms"][1] - t["ms"][0]))
+        back = now + ms / 1000 + t["rebound_delay"]
+        hits = [(now, impact, ms, "y", 1), (back, impact * t["rebound"], t["rebound_ms"], "y", -1)]
+        kind = "normal"
+        if sink > t["bottom_above"]:
+            frac, delay, bms = t["bottom"]
+            hits.append((back + t["rebound_ms"] / 1000 + delay, impact * frac, bms, "y", 1))
+            kind = "slammed"
+        out.queue += hits
+        out.queue.sort(key=lambda e: e[0])     # run_queue pops from the front, so keep it in time order
+        # shudder: a short vibration that ends by itself; skipped while the gear whirr owns the mech effect
+        if sink > t["shudder_above"] and now >= self.mech_until:
+            g = clamp((sink - t["shudder_above"]) / (t["shudder_max_sink"] - t["shudder_above"]))
+            (m0, p0, d0), (m1, p1, d1) = t["shudder"], t["shudder_max"]
+            out.periodic("mech", st * (m0 + g * (m1 - m0)), int(p0 + g * (p1 - p0)), duration=int(d0 + g * (d1 - d0)))
+            kind = "hard" if kind == "normal" else kind
+        log(f"touchdown {kind}: impact {impact:.0%} for {ms} ms")
 
     def _rough(self, now, ready):
         """Damage / heat roughness, low-fuel sputter and the boost running dry, all on the one 'rough' effect."""

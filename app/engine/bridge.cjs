@@ -15,7 +15,9 @@
 //   --stick-x     what left/right on the stick flies: yaw (Sub) or roll (most players). Roll gets no G load.
 //   --guns        buzz while fast guns fire (real fire rate)    --cannons      one kick per shot for slow guns
 //   --buffet      atmosphere buffet (air density x speed)
-//   --landing     touchdown thump, landing gear whirr + clunk, decoupled clicks
+//   --landing     touchdown (impact, rebound, bottom-out, shudder), landing gear (doors, strut buzz, lock), decoupled clicks
+//   --vtol        VTOL swing, groan and settle; VTOL-mode stress (ground effect, airflow)
+//   --size-scale  big ships rumble less and slower (thrusters, boost, buffet; ships.json); 0 = off
 //   --damage-rough  rough running while the thruster / power / cooling warnings are on
 //   --fuel        low-fuel coughs, boost stuttering and running dry   --quantum  quantum travel entry / drone / exit
 //   --master      hard ceiling for every force
@@ -67,6 +69,7 @@ const { Flight } = require("./flight.cjs");
 const { Guns, Trigger } = require("./guns.cjs");
 const { Inputs, InputLog, AXES } = require("./inputs.cjs");
 const { Systems } = require("./systems.cjs");
+const { Vtol } = require("./vtol.cjs");
 const { random, pct } = require("./py.cjs");
 const { S } = telemetry;
 
@@ -85,11 +88,14 @@ const STRENGTHS = [
   ["guns", 0.8, "gun buzz"], ["cannons", 0.5, "cannon kick"], ["buffet", 0.8, "atmosphere buffet"],
   ["landing", 0.6, "touchdown, gear, decoupled"], ["damage-rough", 0.6, "rough running when damaged / hot"],
   ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"],
-  ["g-strain", 0.8, "heartbeat under sustained high G"], ["master", 1.0, "hard ceiling"],
+  ["g-strain", 0.8, "heartbeat under sustained high G"],
+  ["vtol", 0.6, "VTOL swing, groan and settle; VTOL-mode stress (ground effect, airflow)"],
+  ["size-scale", 0.0, "big ships rumble less and slower (thrusters, boost, buffet; ships.json); 0 = off"],
+  ["master", 1.0, "hard ceiling"],
 ];
 const RUNNING_ORDER = ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble", "engine", "hum", "thrust",
   "hits", "missile", "crash", "missile_hit", "launch", "flares", "guns", "cannons", "buffet", "landing", "damage-rough",
-  "fuel", "quantum", "g-strain", "master"];
+  "fuel", "quantum", "g-strain", "vtol", "size-scale", "master"];
 
 const dest = (flag) => flag.replace(/-/g, "_");
 
@@ -189,11 +195,14 @@ const EFFECTS = [["spring_y", moza.FX_SPRING, 1], ["boost", moza.FX_SINE, 2], ["
   ["thrust_x", moza.FX_SINE, 16], ["hit_y", moza.FX_CONSTANT, 17], ["hit_x", moza.FX_CONSTANT, 18],
   ["warn", moza.FX_SQUARE, 19], ["crash", moza.FX_SQUARE, 20], ["crash_x", moza.FX_SQUARE, 21],
   ["launch", moza.FX_SINE, 22], ["flare", moza.FX_SQUARE, 23], ["chaff_y", moza.FX_SQUARE, 24],
-  ["mech", moza.FX_SINE, 14], ["rough", moza.FX_SQUARE, 25], ["qt", moza.FX_SINE, 26]]; // last: see SHARE
+  ["mech", moza.FX_SINE, 14], ["rough", moza.FX_SQUARE, 25], ["qt", moza.FX_SINE, 26],
+  ["vtol_swing", moza.FX_CONSTANT, 27], ["vtol_stress", moza.FX_SINE, 28],
+  ["vtol_groan", moza.FX_SINE, 29]]; // last: see SHARE
 
 // The v0.7 effects use slots never tried on the base before (14, 25, 26). If the base refuses one, it borrows a
 // same-type effect that rarely plays at the same moment, instead of the bridge giving no forces at all.
-const SHARE = { mech: "launch", rough: "chaff_y", qt: "boost" };
+const SHARE = { mech: "launch", rough: "chaff_y", qt: "boost",
+  vtol_swing: "kick_y", vtol_stress: "buffet_y", vtol_groan: "mech" };
 
 /** Reset the base and register every effect -> {name: effect id}. */
 function setup(fb) {
@@ -253,6 +262,11 @@ const now_ = () => (performance.timeOrigin + performance.now()) / 1000;
  */
 function run(argv, hooks = {}) {
   const args = parseArgs(argv);
+  // A launcher (e.g. SC Telemetry Hub) can hand the passphrase over in the environment rather than on the command line,
+  // where other programs can read it. It beats settings.json; a --passphrase flag still beats it.
+  if (process.env.SC_TELEMETRY_PASSPHRASE && !argv.some((a) => a.split("=")[0] === "--passphrase")) {
+    args.passphrase = process.env.SC_TELEMETRY_PASSPHRASE;
+  }
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
   let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null, inputs = null;
@@ -325,6 +339,7 @@ function run(argv, hooks = {}) {
       try { inputLog = new InputLog(args.input_log); } catch (e) { log(`input log: cannot write ${args.input_log} (${e.message})`); }
     }
     if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, systems, args }));
+    const vtol = new Vtol(args, out, systems.timings);
     let lastShip = null, nextLook = 0.0, lastStatus = null;
 
     const tick = () => {
@@ -353,6 +368,7 @@ function run(argv, hooks = {}) {
         damage.warning(now);
         flight.tick(now, live, fresh);
         systems.tick(now, live, flight.ready);
+        vtol.tick(now, live);
         if (hooks.status) {
           const s = { game: fresh, auth: telemetry.state.auth, base: args.fake ? "fake" : args.dry ? "dry" : out.fb ? "connected" : "none", flying: flight.ready };
           const key = JSON.stringify(s);

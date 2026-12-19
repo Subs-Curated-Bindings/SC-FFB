@@ -14,14 +14,107 @@
 // - hydrogen_fuel reads low for a moment while a ship powers up, so low fuel only counts after 3 s of flight-ready.
 // - Quantum travel: see telemetry.cjs (ESP + G-safe off, G exactly 0, speed frozen). Seen once, on a Galaxy. The
 //   qdrv warning only shows the drive is armed (NOMINAL in nav mode) and quantum_fuel always reads 0.
-// NEVER SEEN TO CHANGE, so wired from the schema and untested: ifcs_coupled (decoupled), the cool and pwr warnings.
+// ifcs_coupled (decoupled) follows the pilot's toggle (Constellation Mk V, 2026-12-13). NEVER SEEN TO CHANGE, so
+// wired from the schema and untested: the cool and pwr warnings.
 // Doors and the ramp are NOT in the LIVE feed (doors.open_state is always UNSPECIFIED), so they cannot be felt.
+const fs = require("fs");
+const path = require("path");
 const moza = require("./moza.cjs");
 const { clamp, log, Deque } = require("./common.cjs");
 const { S } = require("./telemetry.cjs");
 const { random, fixed, pct, pyMax, pyMin } = require("./py.cjs");
 
 const GEAR = { 1: "retracted", 2: "deploying", 3: "deployed", 4: "retracting" };
+// TOUCHDOWN, ported from starcitizen-moza-ffb (bench-tuned on an AB6, checked against recorded landings at
+// 0.9 / 1.7 / 2.3 / 3.9 m/s sink on a Constellation). Strengths are fractions of --landing. See systems.py.
+const TD = {
+  min_sink: 0.5,                     // m/s: below this, no thump (as before)
+  soft_sink: 0.3, hard_sink: 6.5, curve: 0.6,
+  soft: 0.3, hard: 1.0,              // impact strength range (x --landing)
+  ms: [45, 110],                     // impact length range
+  rebound: 0.4, rebound_delay: 0.11, rebound_ms: 40,
+  bottom_above: 5.0, bottom: [0.7, 0.08, 80],               // [fraction of impact, delay after rebound s, ms]
+  shudder_above: 2.0, shudder_max_sink: 9.0,
+  shudder: [0.25, 80, 350], shudder_max: [0.5, 110, 1100],  // [strength x --landing, period ms, ms]
+  cooldown: 0.6,                     // bounces closer together than this count as one touchdown
+};
+// GEAR, ported from starcitizen-moza-ffb (tuned in game on the Hornet F7A, 315p and Constellation). Each cycle has
+// three phases: DOORS "duh-dum" (two quick pulses when travel starts from rest), STRUT "brrrrrRRRR" (a 25 Hz buzz
+// that builds over the travel, so it peaks at the lock) and LOCK "THUMP". Strengths are fractions of --landing.
+// The build-up needs the travel time in advance: it comes from ship-timings.json (learned per ship and kept, so
+// only the very first cycle of a new ship is a guess). Start, lock and reversal are synced to the feed (+/-1 frame).
+const GEAR_FX = {
+  doors: [[0.4, 30, 0.11], [0.56, 35, 0.0]],   // [strength, ms, delay before the next one s]
+  strut: [0.14, 40],                          // vibration strength at RAMP 1.0, period ms (25 Hz)
+  ramp: [0.5, 1.3],                           // strut strength x this, from travel start to the lock
+  lock: { 3: [1.0, 50], 1: [0.8, 50] },       // deployed / retracted: [strength, ms]; both push forward
+  reverse: [0.4, 40],                         // reversed mid-travel: one bump, the buzz keeps going
+  guess_s: 4.0,                               // travel time until this ship has been measured
+};
+const TIMING_SAMPLES = 20;                    // newest measurements kept per ship and part
+
+/** Python round(x, 2) / f"{x:.2f}" as a number. */
+const round2 = (x) => Number(fixed(x, 2));
+
+function median(values) {
+  const v = [...values].sort((a, b) => a - b), n = v.length, h = Math.floor(n / 2);
+  return n % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+}
+
+/** Python json.dumps(..., indent=1, sort_keys=True), so both engines write the same file. */
+function sortedJson(value, indent = 1, depth = 0) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  const pad = " ".repeat(indent * (depth + 1)), end = " ".repeat(indent * depth);
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return "[\n" + value.map((x) => pad + sortedJson(x, indent, depth + 1)).join(",\n") + "\n" + end + "]";
+  }
+  const keys = Object.keys(value).sort();
+  if (!keys.length) return "{}";
+  return "{\n" + keys.map((k) => `${pad}${JSON.stringify(k)}: ${sortedJson(value[k], indent, depth + 1)}`).join(",\n")
+    + "\n" + end + "}";
+}
+
+/** Gear / VTOL travel seconds per ship class, kept in ship-timings.json (same format as ship_timings.py):
+ *  {"<class_name>": {"gear": median, "vtol": median, "samples": {"gear": [...], "vtol": [...]}}}
+ *  From source the file is shared with the Python bridge (repo root); the app keeps it in its data folder. */
+class ShipTimings {
+  constructor(file) {
+    this.path = file; this.data = {};
+    try {
+      this.data = JSON.parse(fs.readFileSync(file, "utf8"));
+      log(`ship timings: ${Object.keys(this.data).length} ships from ${path.basename(file)}`);
+    } catch (e) {
+      if (e.code !== "ENOENT") log(`ship timings: can't read ${file} (${e.message}), starting fresh`);
+    }
+  }
+
+  get(ship, part) {
+    const entry = this.data[ship];
+    return entry && entry[part] != null ? entry[part] : null;
+  }
+
+  learn(ship, part, seconds) {
+    if (!ship || !(seconds >= 0.3 && seconds <= 15)) return;
+    const entry = this.data[ship] || (this.data[ship] = {});
+    const all = entry.samples || (entry.samples = {});
+    const samples = all[part] || (all[part] = []);
+    samples.push(round2(seconds));
+    samples.splice(0, Math.max(0, samples.length - TIMING_SAMPLES));
+    const old = entry[part] != null ? entry[part] : null;
+    entry[part] = round2(median(samples));
+    log(`ship timings: ${ship} ${part} ${fixed(seconds, 2)} s -> ${fixed(entry[part], 2)} s from ${samples.length} cycle(s)`
+      + (old !== null ? ` (was ${fixed(old, 2)})` : " (new)"));
+    try {
+      const tmp = this.path + ".tmp";
+      fs.writeFileSync(tmp, sortedJson(this.data), "utf8");
+      fs.renameSync(tmp, this.path);
+    } catch (e) {
+      log(`ship timings: can't save ${this.path} (${e.message})`);
+    }
+  }
+}
+
 // roughness per warning: [strength at MINOR, strength at MAJOR, period range ms]. Damaged thrusters run lumpy, a
 // damaged power plant surges slowly, heat is a fine fast shimmer. thr MAJOR = thrusters locked, not damage: 0.
 const ROUGH = [["thr", 0.25, 0.0, [35, 90]], ["pwr", 0.2, 0.4, [80, 140]], ["cool", 0.15, 0.35, [18, 28]]];
@@ -48,12 +141,19 @@ class Systems {
     // the heartbeat as the stream overlay shows it (read-only for overlay.cjs): bpm null when no heartbeat,
     // beats counts every lub-dub sent to the stick so a page can pulse in step
     this.heart = { strain: 0.0, bpm: null, out: false, beats: 0 };
+    this.last_touch = -1e9;
+    this.timings = new ShipTimings(path.join(args.data || path.resolve(__dirname, "..", ".."), "ship-timings.json"));
+    this.travel = null;                          // gear travel: [start time, expected s, clean?] or null
   }
 
   tick(now, live, ready) {
     const args = this.args, out = this.out;
     if (!live) {
       this.ship = null;
+      if (this.travel !== null) {                // out of the seat / menu mid-travel: no buzz left on
+        this.travel = null;
+        this._strut(now);
+      }
       return;
     }
     if (S.ship !== this.ship) { // new ship / back in the seat: take its state as it is
@@ -65,40 +165,25 @@ class Systems {
     this.vsi.append(S.vsi);
     this.ready_t = ready ? this.ready_t || now : null;
 
-    // touchdown: a thump forward and a small rebound, harder the faster you were sinking
+    // touchdown: a thump forward and a rebound, harder AND longer the faster you were sinking (see TD)
     if (S.landed && !this.landed) {
       const sink = pyMax(0.0, -pyMin(...this.vsi));
       log(`touchdown: sinking ${fixed(sink, 1)} m/s`);
-      if (sink > 0.5) {
-        const st = args.landing * clamp(0.35 + sink / 8);
-        out.queue.push([now, st, 90, "y", 1], [now + 0.12, st * 0.4, 70, "y", -1]);
-      }
+      if (sink > TD.min_sink && now - this.last_touch >= TD.cooldown) this._touchdown(now, sink);
+      this.last_touch = now;
     }
     this.landed = S.landed;
 
-    // landing gear: a motor whirr while it moves, a clunk when it locks
+    // landing gear: doors, a strut buzz that builds into the lock, a thump when it locks (see GEAR_FX)
     if (S.gear !== this.gear && GEAR[S.gear] !== undefined && GEAR[this.gear] !== undefined) {
-      log(`landing gear ${GEAR[S.gear]}`);
-      if (S.gear === 2 || S.gear === 4) {
-        this.mech_until = now + 4.0;
-      } else {
-        this.mech_until = 0.0;
-        out.queue.push([now, args.landing * 0.5, 70, "y", S.gear === 3 ? 1 : -1]);
-      }
+      this._gearChange(now, this.gear, S.gear);
+    } else if (S.gear !== 2 && S.gear !== 4) {
+      this.travel = null;                        // left the seat / lost the field: no buzz
     }
     this.gear = S.gear;
-    if (now < this.mech_until) {
-      if (now - this.mech_upd >= 0.25 || !out.on.mech) {
-        out.periodic("mech", args.landing * 0.25, 70);
-        this.mech_upd = now;
-        out.on.mech = true;
-      }
-    } else if (out.on.mech) {
-      if (out.fb) out.fb.effect_op(out.fx.mech, moza.OP_STOP);
-      out.on.mech = false;
-    }
+    this._strut(now);
 
-    // decoupled (untested): two clicks going decoupled, one coming back; flight.cjs loosens the spring
+    // decoupled: two clicks going decoupled, one coming back; flight.cjs loosens the spring
     if (S.coupled !== this.coupled) {
       log(!S.coupled ? "DECOUPLED: looser stick" : "coupled");
       for (let k = 0; k < (S.coupled ? 1 : 2); k++) out.queue.push([now + k * 0.1, args.landing * 0.4, 45, "x", k ? 1 : -1]);
@@ -109,6 +194,93 @@ class Systems {
     this._quantum(now);
     this._strain(now, ready);
     if (S.mm_spooled !== null) this._masterMode(now);
+  }
+
+  _gearChange(now, old, nw) {
+    const g = GEAR_FX, out = this.out, st = this.args.landing;
+    const moving = (x) => x === 2 || x === 4;
+    if (moving(nw)) {                            // starts moving
+      if (moving(old)) {                         // reversed mid-travel: one bump, timing no longer clean
+        out.queue.push([now, st * g.reverse[0], g.reverse[1], "y", 1]);
+        const start = this.travel ? this.travel[0] : now;
+        this.travel = [now, pyMax(0.3, now - start), false]; // swing back over what was travelled
+        log(`landing gear ${GEAR[nw]} (reversed)`);
+      } else {                                   // from rest: the doors
+        let t = now;
+        for (const [strength, ms, gap] of g.doors) {
+          out.queue.push([t, st * strength, ms, "y", 1]);
+          t += gap;
+        }
+        const expected = this.timings.get(S.ship, "gear");
+        this.travel = [now, expected || g.guess_s, true];
+        log(`landing gear ${GEAR[nw]}: travel ${fixed(this.travel[1], 2)} s`
+          + (expected ? " (learned)" : " (guess, will be measured)"));
+      }
+      out.queue.sort((a, b) => a[0] - b[0]);
+    } else {                                     // locked
+      if (this.travel && this.travel[2] && moving(old)) this.timings.learn(S.ship, "gear", now - this.travel[0]);
+      this.travel = null;
+      const [strength, ms] = g.lock[nw] || [0.0, 0];
+      if (strength) {
+        out.queue.push([now, st * strength, ms, "y", 1]);
+        out.queue.sort((a, b) => a[0] - b[0]);
+      }
+      log(`landing gear ${GEAR[nw]}`);
+    }
+  }
+
+  /** The strut buzz on the mech effect: started once, reshaped (not restarted) as it builds. */
+  _strut(now) {
+    const out = this.out, g = GEAR_FX;
+    if (this.travel === null) {
+      this.mech_until = 0.0;
+      if (out.on.mech) {
+        if (out.fb) out.fb.effect_op(out.fx.mech, moza.OP_STOP);
+        out.on.mech = false;
+      }
+      return;
+    }
+    const [start, expected] = this.travel;
+    const progress = clamp((now - start) / expected);
+    const [lo, hi] = g.ramp;
+    const mag = this.args.landing * g.strut[0] * (lo + (hi - lo) * progress);
+    this.mech_until = now + 1.0;                 // the touchdown shudder leaves the mech effect alone
+    // lifetime covers the expected travel plus slack; it ends by itself if a stop is ever lost
+    const life = Math.trunc(pyMin(15.0, expected * 1.5 + 1.0) * 1000);
+    if (!out.on.mech) {
+      out.periodic("mech", mag, g.strut[1], { duration: life });
+      out.on.mech = true; this.mech_upd = now;
+    } else if (now - this.mech_upd >= 0.1) {
+      out.periodic("mech", mag, g.strut[1], { duration: life, start: false });
+      this.mech_upd = now;
+    }
+  }
+
+  /** Impact, rebound, bottom-out on slams, shudder on hard landings. All timed through out.queue. */
+  _touchdown(now, sink) {
+    const t = TD, out = this.out, st = this.args.landing;
+    const f = Math.pow(clamp((sink - t.soft_sink) / (t.hard_sink - t.soft_sink)), t.curve);
+    const impact = st * (t.soft + f * (t.hard - t.soft));
+    const ms = Math.trunc(t.ms[0] + f * (t.ms[1] - t.ms[0]));
+    const back = now + ms / 1000 + t.rebound_delay;
+    const hits = [[now, impact, ms, "y", 1], [back, impact * t.rebound, t.rebound_ms, "y", -1]];
+    let kind = "normal";
+    if (sink > t.bottom_above) {
+      const [frac, delay, bms] = t.bottom;
+      hits.push([back + t.rebound_ms / 1000 + delay, impact * frac, bms, "y", 1]);
+      kind = "slammed";
+    }
+    out.queue.push(...hits);
+    out.queue.sort((a, b) => a[0] - b[0]);       // run_queue pops from the front, so keep it in time order
+    // shudder: a short vibration that ends by itself; skipped while the gear whirr owns the mech effect
+    if (sink > t.shudder_above && now >= this.mech_until) {
+      const g = clamp((sink - t.shudder_above) / (t.shudder_max_sink - t.shudder_above));
+      const [m0, p0, d0] = t.shudder, [m1, p1, d1] = t.shudder_max;
+      out.periodic("mech", st * (m0 + g * (m1 - m0)), Math.trunc(p0 + g * (p1 - p0)),
+        { duration: Math.trunc(d0 + g * (d1 - d0)) });
+      if (kind === "normal") kind = "hard";
+    }
+    log(`touchdown ${kind}: impact ${pct(impact)} for ${ms} ms`);
   }
 
   /** Damage / heat roughness, low-fuel sputter and the boost running dry, all on the one 'rough' effect. */
@@ -261,4 +433,4 @@ class Systems {
   }
 }
 
-module.exports = { Systems };
+module.exports = { Systems, ShipTimings, GEAR_FX };
