@@ -104,10 +104,10 @@ It sets **Invert** for you when the axis moved the other way; the bar under each
 button, press it and let go: vJoy only reports after something on it changes, so the release is what tells the button
 apart from switches that stay on. Save to use them. For now SC FFB only reads these inputs; no force uses them yet.
 
-The settings list the controllers SC FFB can see. **HidHide** hides a device from every app not on its list, so if
-your stick or throttle isn't there (a MOZA base that only the game and Joystick Gremlin see, for example), open
-HidHide's configuration and add SC FFB on the Applications tab (`SC FFB.exe` in its install folder), then restart
-SC FFB.
+The settings list the controllers SC FFB can see. Pick the devices Star Citizen flies by: with Joystick Gremlin,
+those are its vJoy devices, which carry your stick and throttle after Gremlin's curves, not the real hardware that
+HidHide hides. Only if you fly a device directly and it isn't in the list, add SC FFB (`SC FFB.exe` in its install
+folder) to HidHide's Applications list.
 
 ## How it works, and what we learned
 

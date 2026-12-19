@@ -23,19 +23,32 @@ if (detectKind) {
 }
 console.log(`move or press something (${seconds} s)...`);
 
-const last = new Map();   // id -> { axes, buttons }
+const shown = new Map();   // id -> { axes, buttons } as last PRINTED (a slow sweep is many tiny steps: compare to this)
+const count = new Map();   // id -> reports in the current second
 const t0 = Date.now();
+let nextRate = 1;
 const timer = setInterval(() => {
-  ctl.poll((Date.now() - t0) / 1000, (id, s) => {
-    const prev = last.get(id);
+  const t = (Date.now() - t0) / 1000;
+  ctl.poll(t, (id, s) => {
+    count.set(id, (count.get(id) || 0) + 1);
+    const prev = shown.get(id);
+    const axes = prev ? { ...prev.axes } : {};
     const parts = [];
-    for (const [a, v] of Object.entries(s.axes)) if (!prev || Math.abs(prev.axes[a] - v) >= 0.05) parts.push(`${AXIS_LABEL[a]} ${v.toFixed(2)}`);
+    for (const [a, v] of Object.entries(s.axes)) {
+      if (!prev || Math.abs(prev.axes[a] - v) >= 0.05) { parts.push(`${AXIS_LABEL[a]} ${v.toFixed(2)}`); axes[a] = v; }
+    }
     const down = [...s.buttons].sort((a, b) => a - b).join(" ");
-    if (!prev || down !== [...prev.buttons].sort((a, b) => a - b).join(" ")) parts.push(`buttons [${down}]`);
-    if (parts.length) console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} s  ${id}: ${parts.join(", ")}`);
-    last.set(id, s);
+    if (!prev || down !== prev.buttons) parts.push(`buttons [${down}]`);
+    if (parts.length) console.log(`${t.toFixed(1).padStart(5)} s  ${id}: ${parts.join(", ")}`);
+    shown.set(id, { axes, buttons: down });
   });
-  if (Date.now() - t0 >= seconds * 1000) {
+  if (t >= nextRate) {   // reports per second, per device that sent any
+    const busy = [...count].filter(([, n]) => n).map(([id, n]) => `${id} ${n}/s`);
+    if (busy.length) console.log(`${t.toFixed(1).padStart(5)} s  reports: ${busy.join(", ")}`);
+    count.clear();
+    nextRate += 1;
+  }
+  if (t >= seconds) {
     clearInterval(timer);
     ctl.close();
   }

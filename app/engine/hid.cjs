@@ -15,9 +15,10 @@
 // Device ids: "vjoy-<n>" for vJoy device n, else "<vid>:<pid>" (plus ":colNN" for a multi-collection device), which
 // stays the same whatever order Windows lists them in. Names: "vJoy <n>", else the product string.
 //
-// HidHide: a device HidHide hides is not listed at all (and its other interfaces answer "access denied"). Sub's MOZA
-// AB6 and throttle are hidden from everything but Joystick Gremlin and the game, so SC FFB sees only vJoy there. To
-// read them, add SC FFB (SC FFB.exe; from source, electron.exe) to HidHide's applications list.
+// HidHide: a device HidHide hides is not listed at all (and its other interfaces answer "access denied"). On Sub's PC
+// HidHide hides the real sticks (MOZA 346E, VKB 231D) from everything but Joystick Gremlin, the game included: JG
+// feeds them into vJoy (stick pitch = vJoy 2 Y, throttle levers = vJoy 1 Rx/Ry), and vJoy is what the game flies by,
+// so vJoy is the right thing to read. A vJoy stick in motion sends ~1,000 reports a second.
 let koffi = null;   // loaded on first use, so the id helpers work without it (tests)
 
 const AXES = ["x", "y", "z", "rx", "ry", "rz", "slider", "dial"];   // generic desktop usages 0x30..0x37
@@ -198,30 +199,35 @@ class Controller {
     return a.GetLastError() === ERROR_IO_PENDING ? "pending" : "error";
   }
 
-  take(n) {
-    const rep = Buffer.from(koffi.view(this.buf, this.len)).subarray(0, n || this.len);
-    this.state = this.decode(rep);
+  /** Copies the report just read out of the read buffer (the next read reuses it). */
+  grab(n) {
     this.reports++;
+    return Buffer.from(koffi.view(this.buf, this.len)).subarray(0, n || this.len);
   }
 
-  /** Takes every report waiting (they come in order, newest last); onReport(state) for each. */
+  /** Takes every report waiting (they come in order, newest last). With onReport, each one is decoded and passed to
+   *  it (Detect: a quick flick must not be missed); without, only the newest is decoded. A vJoy stick in motion sends
+   *  about 1,000 reports a second (measured 2026-12-18, Sub's vJoy 2), so the engine's 50 Hz tick takes ~20 at once. */
   poll(onReport) {
     if (this.dead) return;
+    let newest = null;
+    const got = (rep) => {
+      if (onReport) { this.state = this.decode(rep); onReport(this.state); } else newest = rep;
+    };
     for (let k = 0; k < 256; k++) {
       if (this.pending) {
-        const [status, got] = koffi.decode(this.ov, koffi.array("uint64", 2)).map(BigInt);
-        if (status === STATUS_PENDING) return;
+        const [status, n] = koffi.decode(this.ov, koffi.array("uint64", 2)).map(BigInt);
+        if (status === STATUS_PENDING) break;
         this.pending = false;
-        if (status !== 0n) { this.dead = true; return; }   // unplugged, or vJoy device switched off
-        this.take(Number(got));
-        if (onReport) onReport(this.state);
+        if (status !== 0n) { this.dead = true; break; }   // unplugged, or vJoy device switched off
+        got(this.grab(Number(n)));
       }
       const r = this.issue();
-      if (r === "error") { this.dead = true; return; }
+      if (r === "error") { this.dead = true; break; }
       if (r === "pending") { this.pending = true; continue; }
-      this.take(this.len);
-      if (onReport) onReport(this.state);
+      got(this.grab(this.len));
     }
+    if (newest) this.state = this.decode(newest);
   }
 
   close() {
