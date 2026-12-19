@@ -17,6 +17,7 @@ NEVER SEEN TO CHANGE, so wired from the schema and untested: ifcs_coupled (decou
 Doors and the ramp are NOT in the LIVE feed (doors.open_state is always UNSPECIFIED), so they cannot be felt.
 """
 import collections
+import math
 import random
 
 import moza
@@ -35,7 +36,7 @@ class Systems:
         self.ship, self.landed, self.gear, self.coupled = None, None, None, True
         self.nav, self.mm_t, self.mm_upd = None, None, 0.0
         self.strain, self.strain_t, self.next_beat, self.straining = 0.0, None, 0.0, False
-        self.out_t, self.blacked = None, False
+        self.out_t, self.blacked, self.strain_ready = None, False, False
         self.heart = {"strain": 0.0, "bpm": None, "out": False, "beats": 0}   # what the stream overlay shows
         self.vsi = collections.deque(maxlen=25)          # ~0.5 s of vertical speed
         self.mech_until, self.mech_upd, self.next_rough, self.ready_t, self.low = 0.0, 0.0, 0.0, None, False
@@ -165,21 +166,29 @@ class Systems:
         args, out = self.args, self.out
         dt = 0 if self.strain_t is None else min(0.25, now - self.strain_t)
         self.strain_t = now
-        a = S.accel_s / 9.81
-        rate = 0 if not ready or S.gsafe or S.g > 25 else \
-            max(0, a - 12) / 16 + max(0, -a - 4) / 8 + max(0, S.turn_g - 7) / 10
-        if self.out_t is not None and now - self.out_t > 5.0:
+        if ready and not self.strain_ready:  # back in the seat (a respawn reads as a giant brake)
+            self.strain = 0.0
+        self.strain_ready = ready
+        a, ar = S.accel_s / 9.81, S.accel_raw / 9.81
+        pull = math.sqrt(max(0, S.g * S.g - ar * ar))
+        feed = max(0, pull - 10.5) / 20 + max(0, a - 11) / 25 + max(0, -a - 3.5) / 40
+        if not ready or S.g > 25 or abs(a) > 25 or abs(ar) > 25:
+            d = -0.4
+        else:
+            d = feed if feed > 0 else 0.4 * (S.g / 10.5 - 1)
+        if self.out_t is not None and now - self.out_t > 4.5:
             self.out_t = None
+            self.strain = min(self.strain, 0.6)
         if self.out_t is None:
-            self.strain = clamp(self.strain + (dt * rate if rate > 0 else -dt * 0.1))
+            self.strain = clamp(self.strain + dt * d)
         if self.strain >= 1.0 and self.out_t is None and not self.blacked:
             log("G-LOC: blacked out (model): heartbeat at full")
             self.out_t, self.blacked = now, True
-        if self.strain < 0.5:
+        if self.strain < 0.95:
             self.blacked = False
-        on = self.strain > (0.3 if self.straining else 0.5)
+        on = self.strain > (0.2 if self.straining else 0.3)
         if on != self.straining:
-            log(f"G STRAIN: heartbeat ({S.g:.1f} G: {a:+.1f} along the flight path, {S.turn_g:.1f} turning)" if on else "G strain eased")
+            log(f"G STRAIN: heartbeat ({S.g:.1f} G: {pull:.1f} across the flight path, {a:+.1f} along it)" if on else "G strain eased")
             self.straining = on
         if on and now >= self.next_beat:
             k = (self.strain - 0.3) / 0.7

@@ -72,9 +72,8 @@ class State:
     turn = 0.0            # heading rate, deg/s, + = turning right (smoothed)
     vert = 0.0            # vertical acceleration, m/s2 (change of vertical speed)
     nav = False           # NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
-    gsafe = True          # G-safe holding (it lets go while boosting, and when the pilot switches it off)
     accel_s = 0.0         # speed change in m/s2, smoothed, worked out by flight.py (+ speeding up)
-    turn_g = 0.0          # turning G (the flight path bending), smoothed, worked out by flight.py
+    accel_raw = 0.0       # speed change in m/s2 over the last 0.75 s, unsmoothed, worked out by flight.py
     mm_spooled = None     # 5.0: False while the ship spools into a new master mode; None on 4.10
     cm = {}               # countermeasure type (1 decoy, 2 noise) -> amount left
     hit = False           # HIT annunciator flashing (taking fire)
@@ -187,7 +186,6 @@ def _reader(port, passphrase):
                     S.landed = v.flight.state.is_landed
                     S.gear, S.vsi = v.flight.state.gear, ins.vertical_speed_indicator
                     S.coupled = v.flight.settings.ifcs_coupled.active
-                    S.gsafe = v.flight.settings.ifcs_g_safe.active
                     S.thr, S.pwr, S.cool, S.qdrv = (ANN.get(getattr(a, k), "") for k in ("thr", "pwr", "cool", "qdrv"))
                     S.h2, S.boost_res, S.boost_critical = ins.hydrogen_fuel, ins.boost.reserves, ins.boost.critical
                     fuel_hist.append((now, ins.hydrogen_fuel, ins.heading, ins.vertical_speed_indicator))

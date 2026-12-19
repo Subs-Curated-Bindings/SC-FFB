@@ -26,6 +26,7 @@ class Flight:
     def __init__(self, args, out, trigger):
         self.args, self.out, self.trigger = args, out, trigger
         self.speeds = collections.deque(maxlen=15)            # ~0.3 s at 50 Hz
+        self.window = collections.deque()                     # (time, speed) over the last 0.75 s, for the G-strain model
         self.accel_s, self.accel_t = 0.0, 0.0
         self.last_refresh = 0.0
         self.was_ready, self.spool = False, None      # spool = (start time, "up" | "down")
@@ -41,8 +42,14 @@ class Flight:
         re-engages")."""
         if in_qt(now):              # quantum: a speed jump of thousands of m/s is not acceleration you feel
             self.speeds.clear()
+            self.window.clear()
             self.accel_s = 0.0
         self.speeds.append((now, S.speed))
+        w = self.window
+        w.append((now, S.speed))
+        while now - w[0][0] > 0.75:
+            w.popleft()
+        S.accel_raw = (S.speed - w[0][1]) / (now - w[0][0]) if len(w) > 2 and now - w[0][0] > 0.1 else 0.0
         accel = 0.0
         if len(self.speeds) > 2 and self.speeds[-1][0] - self.speeds[0][0] > 0.1:
             accel = (self.speeds[-1][1] - self.speeds[0][1]) / (self.speeds[-1][0] - self.speeds[0][0])
@@ -132,7 +139,6 @@ class Flight:
         raw_g = max(math.hypot(lat, S.vert) / 9.81, S.g - 1 - abs(accel_s) / 9.81) if ready and not qt else 0.0
         self.turn_s += (raw_g - self.turn_s) * 0.4          # ~0.5 s smoothing: raw jumped 0 -> 9.5 -> 0 G within a second
         turn_g = self.turn_s
-        S.turn_g = turn_g                # for the G-strain heartbeat (systems.py)
         dx = abs(self.trigger.x) if args.stick_x == "yaw" else 0.0
         dy = abs(self.trigger.y)
         share_y = dy / (dx + dy) if dx + dy > 0.05 else 1.0
