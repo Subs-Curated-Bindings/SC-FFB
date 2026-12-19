@@ -31,7 +31,8 @@ at the top of its file: telemetry.py (the feed), flight.py, guns.py, damage.py, 
   it, so that pull never existed. Pushes are constant forces on top of the spring.
 - Menus: the game keeps re-sending the LAST flight frame byte-for-byte (Arena Commander menu, 2026-12-02: 1,359
   identical frames; the longest identical run while flying was 15). 3 s of identical frames = not flying.
-- Nav mode: guns still report powered and ready, but shields are off. Shields off = nav = no gun effects.
+- Nav mode: guns still report powered and ready, but shields are off. Nav = no gun effects (5.0 reports the master
+  mode itself; 4.10 is read as shield generators off).
 - Missile mode = every gun reports ready_to_fire false at once (the red button; 23:10:30 and 23:10:33). Damage only
   ever knocks out one gun at a time. In missile mode the trigger launches a missile, not the guns.
 - Firing = the fire buttons on the joystick the game sees (Sub: Gremlin vJoy js2: 1 = group, 6 = all) +
@@ -76,7 +77,8 @@ for name, default, help_ in [
         ("flares", 0.5, "flare pops / chaff blast"),
         ("guns", 0.8, "gun buzz"), ("cannons", 0.5, "cannon kick"), ("buffet", 0.8, "atmosphere buffet"),
         ("landing", 0.6, "touchdown, gear, decoupled"), ("damage-rough", 0.6, "rough running when damaged / hot"),
-        ("fuel", 0.6, "low fuel + boost running dry"), ("quantum", 0.7, "quantum travel"), ("master", 1.0, "hard ceiling")]:
+        ("fuel", 0.6, "low fuel + boost running dry"), ("quantum", 0.7, "quantum travel"),
+        ("g-strain", 0.8, "heartbeat under sustained high G"), ("master", 1.0, "hard ceiling")]:
     ap.add_argument(f"--{name}", type=float, default=default, help=f"{help_} 0..1 (default {default})")
 ap.add_argument("--fire-joy", type=int, default=1, help="Windows joystick id that carries the fire buttons (Sub: vJoy, SC js2)")
 ap.add_argument("--fire-group-button", type=int, default=1, help="button that fires the active weapon group (half trigger)")
@@ -85,6 +87,7 @@ ap.add_argument("--stick-x", choices=("yaw", "roll"), default="roll", help="left
 ap.add_argument("--accel-min", type=float, default=4.0, help="m/s2 of speed change before any pull")
 ap.add_argument("--invert-pull", action="store_true", help="swap the forward/back pull direction")
 ap.add_argument("--port", type=int, default=2942)
+ap.add_argument("--passphrase", default="", help="Star Citizen 5.0+: the Game Telemetry Passphrase from Options > Comms, FOIP, VR & Head Tracking")
 ap.add_argument("--game-dir", default=None, help="Star Citizen channel folder (default: the LIVE folder in the standard install path)")
 ap.add_argument("--settings", default=os.path.join(HERE, "settings.json"), help="settings file (any flag, by its name with - or _)")
 ap.add_argument("--dry", action="store_true", help="read telemetry and log decisions, send nothing to the base")
@@ -169,7 +172,7 @@ def main():
     except (OSError, RuntimeError) as e:
         log(f"cannot read the game's telemetry schema: {e}")
         return
-    telemetry.start(args.port)
+    telemetry.start(args.port, args.passphrase)
     fb = sdk = fx = None
     if args.fake:
         import sys
@@ -188,7 +191,7 @@ def main():
                                              ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble",
                                               "engine", "hum", "thrust", "hits", "missile", "crash", "missile_hit", "launch",
                                               "flares", "guns", "cannons", "buffet", "landing", "damage-rough", "fuel",
-                                              "quantum", "master"]) +
+                                              "quantum", "g-strain", "master"]) +
         (" (DRY RUN)" if args.dry else ""))
 
     out = Out(fb, fx)

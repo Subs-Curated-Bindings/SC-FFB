@@ -37,6 +37,20 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
   **They can revert.** 2026-12-03 morning, after the base was off overnight: Spring 50, strength (param 86) 70,
   Damper 30, Inertia 10, Friction 10, and the stick was heavy out of the seat. Written back (Spring 0, strength 100)
   through the SDK with Sub's OK; `params.py` reads them. Check these first when the stick feels wrong.
+  **Reverted again 2026-12-18** (Spring 50, strength 70, Damper 30, Inertia 10): the stick held center in the
+  pause menu while the bridge had stopped everything. Spring 0 and strength 100 written back with Sub's OK; Sub set
+  Damper and Inertia to 0 himself. Params 133-139 (`Main_Steer_StartForce*`, enable 1, strength 20, zone 10) are
+  Cockpit's **Advanced Settings > Adaptive Centering Compensation** (Hands-off Detection = 132); Sub set its Effect
+  Strength to 0.
+- **Damage on 5.0** (Sub's fights, 2026-12-18 2:48-2:53 PM CT, recorder per frame): the HIT annunciator is NOT
+  damage. 1,515 of 2,774 flashing frames had no shield or hull drop within 0.5 s, and a missile strike can come with
+  the light dark. Real damage: `vehicle.state.shields.level` (+ `faces`, Front/Back/Left/Right; the Vanguard has 1)
+  falls about 0.6% per gun hit; `vehicle.state.health` (hull, all items) falls 0.03-2% per gun hit and 13-18% per frame
+  in a missile strike (Gladius: 82 -> 67 -> 54%, light dark; the light-based check logged "missile dodged"). The
+  Vanguard blew up near 60% hull and the Gladius near 3%. So on 5.0 hits are felt from these drops, a 5%+ hull drop in
+  one frame is a missile strike, and the HIT light is ignored. 4.10 keeps the light.
+- **Decoupled on 5.0** (`flight.settings.ifcs_coupled`): toggles in the feed (Gladius, 2026-12-18 3:32 PM CT); the two
+  clicks + looser stick, wired from the 4.10 schema but never seen before, felt right to Sub. Boost running dry too.
 - **Durations** count from START; a parameter update does not extend them. Refresh + re-START every 250 ms with a
   600 ms lifetime (dead-man switch).
 - Torque readouts (params 95/96) are unreliable for spring/damper; read stick position instead.
@@ -68,6 +82,63 @@ Every effect has a **direction angle** (degrees x 100): **0 = forward/back, 9000
 | `lights_enabled` | never | always false |
 | `quantum_fuel` | never | always 0, even through a jump |
 | `force_feedback` frame | never | not present at all |
+
+## Star Citizen 5.0: CIG's official Telemetry (2026-12-18, PTU 5.0.205.26720, changelist 13461600)
+
+CIG launched Telemetry + StarDeck with a public SDK (`github.com/cig-oss/starcitizen-sdk`, release `sc-5.0.4`;
+docs at `developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/`). On 5.0.205 the feed is on:
+`GameTelemetryService registered`, `127.0.0.1:2942 [Insecure]`, `New telemetry passphrase made`.
+
+- **Switch:** Options > Comms, FOIP, VR & Head Tracking: **Game Telemetry** Yes. **Game Telemetry Actions** lets apps
+  send game actions (SC FFB doesn't). **Game Telemetry Debug Info** adds `game.debug` (fps, ping, VRAM, server fps,
+  shard), refreshed once a second. **Local Services Access**: Local Only = 127.0.0.1, External = every interface
+  (unencrypted; the docs warn against it on untrusted networks).
+- **Passphrase:** every call sends gRPC metadata `authorization: Bearer <passphrase>`. Without it the game ends the
+  call at once with UNAUTHENTICATED, "Missing or wrong telemetry passphrase" (measured). A burst of wrong ones makes
+  the game refuse every client for up to 1 s (RESOURCE_EXHAUSTED); UNAVAILABLE = no passphrase made yet; Regenerate
+  closes open streams with UNAUTHENTICATED. So v0.7.0, which sends no passphrase, cannot read 5.0.
+- **Schema:** the SDK's `api.proto` / `types.proto` match the descriptors embedded in the 5.0.205 exe field for field.
+  4.10 to 5.0 only ADDS: every field the bridge reads keeps its name and number. New: `header` (sequence,
+  game_time), `game` (state, menu_open, game_mode, debug), `vehicle.state.shields` (level, faces), `.health`,
+  `.master_mode` (NAV/SCM/STEALTH, spooled), `.quantum_travel` (state, spool, calibration, eta, distance),
+  `actor.state` crew role, operator mode, location, contract, CrimeStat, and the TriggerGameAction RPCs.
+  5.0.203 and 5.0.205 schemas are identical. The SDK license allows shipping the protos (Star Citizen only, free,
+  with CIG's license attached), but SC FFB keeps reading them from the player's own exe: exactly the player's build,
+  and no CIG-licensed files inside a GPL app.
+- **Frames** (live, on foot in the pause menu): ~19 per second. Every frame differs (header.sequence goes up, with
+  gaps; 2 repeats in 387), so 4.10's "same bytes for 3 s = menu" test never fires on 5.0. `game.menu_open` was true
+  and `game.state` IN_GAME. The bridge now treats menu_open (or FRONT_END / LOADING) as not flying, and a sequence
+  unchanged for 3 s as a frozen feed; 4.10 frames (no header) still use the byte test.
+- **Replacing 4.10 guesses:** quantum travel = `quantum_travel.state` TRAVELING when the ship reports it (the speed /
+  G heuristic stays for 4.10); NAV mode = `master_mode` NAVIGATION (4.10: shield generators off).
+- **Seated and flying** (Vanguard Warden, Arena Commander Free Flight, 2 x 30-60 s reads): the vehicle frame has
+  everything the bridge reads, same names and shapes as 4.10 (gun names are still `<class>_<entity id>`, so
+  weapons.json still matches). `force_feedback` was **never sent** (0 of 1,160 frames, flying, boosting, firing):
+  the game gives no stick forces of its own, same as 4.10. `master_mode` flips SCM/NAVIGATION; in NAV the shield
+  level drains to ~0 and `quantum_travel.state` goes OFF -> IDLE with `spool_ratio` rising. `vehicle.state.health`
+  read 1.0 throughout. `radar_altitude` reads 3.4e38 (FLT_MAX) with no ground below. Gear reports all four states.
+- **`g_meter.max` changed meaning.** On 4.10 it is a steady per-ship gauge top (C2 7.1 even through its 1,143 G
+  crash; Gladius 19-20; Galaxy 6.0). On 5.0 it is the **peak G since the last reset** (the proto says so): 9.2 ->
+  52.1 in one minute of flying. The bridge used it as the ship's limit (G load full strength at it, impact knock at
+  2x it), which would weaken G load and hide crashes after the first spike. On 5.0 the bridge now ignores it: G load
+  is full at 15 G, impacts start at 30 G. Ship-specific G scaling (big ships feeling their lower limit) is lost on
+  5.0 until something else gives the ship's limit.
+- **Engine on the live game** (`--fake`, seated, ship parked): connected, ship, FLIGHT READY, spring and hum, no
+  false impact or gun events in 95 s.
+- **First real 5.0 flight with the base** (2026-12-18 1:42-1:44 PM CT, Vanguard, master 50%, SCM only): base
+  connected, gun kicks (Deadbolt V + MVSA cannons, "kick every 600 ms"), boost rumble, G load against the fixed
+  15 G top. Peak G 13.8 while boosting; no false impact. The 52 G peak of the earlier probe flight (Sub: no bump;
+  that flight did switch NAV -> SCM at ~830 m/s) was not reproduced: this flight stayed in SCM. `g_meter.max`
+  still read 52.09, so it does not reset by itself.
+- **Second real flight** (1:47-1:50 PM CT, Vanguard then Gladius after a crash; Sub felt the forces; recorder
+  logged every frame). NAV -> SCM at 416 m/s: ~7 G, NOT a spike. The crash (Vanguard, 13:48:06): 89, 166, 63 G on
+  three frames in a row, then the vehicle left the feed; the bridge logged IMPACT 46 G and DESTROYED. But 5.0's G
+  reading also has **one-frame spikes in plain flight** (4.1 -> 20.7 -> 4.2) and the peak marker jumped 20.6 ->
+  51.6 between two frames with nothing visible: the "no bump" 52 G. So on 5.0 an impact needs two frames in a row
+  over the threshold (`g_impact` = lower of the last two); 4.10 replays unchanged. `g_meter.max` resets to 0 on a
+  new ship (respawn); spawning read 11.7 G. Flares and chaff felt and logged.
+
+### Before 5.0.205
 
 **5.0 PTU serves no feed** (2026-12-03, builds 5.0.203.36261 and .46557). With `GRPC_CLIENT_SERVER_ENABLED=true`
 the log says `No Star Engine services started` and nothing listens on 2942; LIVE 4.10 logs `GameTelemetryService

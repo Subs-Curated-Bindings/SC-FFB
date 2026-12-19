@@ -21,6 +21,7 @@ class Damage {
     this.was_hit = false; this.next_jolt = 0.0; this.last_missile = 0; this.next_pulse = 0.0; this.last_health = 100.0;
     this.next_impact = 0.0; this.last_live = 0.0; this.hit_t = 0.0;
     this.missile = 0;
+    this.last5 = null; this.acc_s = 0.0; this.acc_h = 0.0; this.dmg_now = false; this.dmg_t = -9; this.hull_t = -9; this.strike_t = -9;
     this.pending = null; this.dmg_base = {}; // missile warning ended, not decided yet
   }
 
@@ -28,7 +29,11 @@ class Damage {
     const args = this.args, out = this.out, fb = out.fb, fx = out.fx;
     out.runQueue(now); // queued knocks of a tumble / flare pops / chaff stages
 
-    const takingFire = !!(live && S.hit);
+    // 5.0 reports real damage, so hits are felt from shield and hull drops. The HIT light only means a shot came close
+    // (Sub, 2026-12-18; his fight: 1,515 of 2,774 flashing frames had no damage within 0.5 s). 4.10 keeps the light.
+    const v5 = S.shield !== null || S.hull !== null;
+    if (v5) this._damage5(now, live);
+    const takingFire = !!(live && S.hit && !v5);
     if (takingFire && !this.was_hit) {
       out.jolt(args.hits * 1.3, 90); // first hit of a burst lands hardest
       this.next_jolt = now + random.uniform(0.08, 0.2);
@@ -41,7 +46,7 @@ class Damage {
 
     // impact: hitting something spikes the G meter far past anything flight can make (1143 G on the C2
     // ground strike; flying tops out near the ship's G limit, ~15-19)
-    if (live && S.g > pyMax(30.0, 2 * S.g_max) && now >= this.next_impact && !inQt(now)) {
+    if (live && S.g_impact > pyMax(30.0, 2 * S.g_max) && now >= this.next_impact && !inQt(now)) {
       log(`IMPACT: ${fixed(S.g, 0)} G`);
       out.jolt(args.crash * pyMin(1.0, 0.6 + S.g / 300), 180);
       this.next_impact = now + 0.5;
@@ -70,11 +75,12 @@ class Damage {
     if (fresh) this.last_health = S.health;
 
     // an incoming missile ends: struck if HIT is on at that moment (or just was), otherwise dodged
-    if (S.hit) this.hit_t = now;
+    const hitNow = v5 ? this.dmg_now : S.hit;
+    if (hitNow) this.hit_t = now;
     this.missile = live ? S.missile : 0;
     if (this.last_missile === 2 && this.missile !== 2 && live) {
       if (now - this.hit_t < 0.4) {
-        this._strike(now, "HIT light");
+        this._strike(now, v5 ? "shield/hull damage" : "HIT light");
       } else {
         this.pending = now;
         this.dmg_base = { thr: S.thr, pwr: S.pwr, cool: S.cool };
@@ -85,8 +91,8 @@ class Damage {
         .filter(([k, was]) => S[k].startsWith("MINOR") && !was.startsWith("MINOR")).map(([k]) => k);
       if (!live) {
         this.pending = null; // destroyed / left: the tumble covers it
-      } else if (S.hit || newDmg.length) {
-        this._strike(now, S.hit ? "HIT light" : `${newDmg[0]} damaged`);
+      } else if (hitNow || newDmg.length) {
+        this._strike(now, hitNow ? (v5 ? "shield/hull damage" : "HIT light") : `${newDmg[0]} damaged`);
       } else if (now - this.pending > 1.0) {
         log("missile dodged");
         this.pending = null;
@@ -94,9 +100,53 @@ class Damage {
     }
   }
 
+  /** 5.0: a jolt for each drop in shield or hull (summed between jolts, at most one every 70 ms). Hull hits are
+   *  heavier and longer: damage got through. The face that lost the most decides the side. */
+  _damage5(now, live) {
+    const args = this.args, out = this.out;
+    const cur = live ? { shield: S.shield, hull: S.hull, faces: S.faces } : null;
+    const last = this.last5;
+    this.last5 = cur;
+    this.dmg_now = false;
+    if (!cur || !last) return;
+    const ds = cur.shield !== null && last.shield !== null ? last.shield - cur.shield : 0;
+    const dh = cur.hull !== null && last.hull !== null ? last.hull - cur.hull : 0;
+    if (ds > 0.0005) this.acc_s += ds;
+    if (dh > 0.00005) this.acc_h += dh;
+    this.dmg_now = ds > 0.0005 || dh > 0.00005;
+    // a missile (or torpedo) strike: the hull loses 5%+ in one frame. Sub's Gladius, 2026-12-18 14:53: -18%, -15%,
+    // -13% on three frames in a row with the HIT light dark (the light-based check below called it "dodged")
+    if (dh > 0.05) this._strike(now, `hull -${fixed(dh * 100, 0)}% in one frame`);
+    if (!(this.acc_s || this.acc_h) || now < this.next_jolt) return;
+    // side: Front pushes the stick back, Back forward; Left/Right on the roll axis (signs not yet checked on a
+    // four-face ship). One face (bubble) or a hull hit with no shield drop: a random side.
+    let axis = null, sign = null, side = "";
+    if (cur.faces.length >= 2 && last.faces.length === cur.faces.length) {
+      let best = -1, drop = 0.0005;
+      cur.faces.forEach((f, i) => { if (last.faces[i] - f > drop) { drop = last.faces[i] - f; best = i; } });
+      if (best >= 0) {
+        [axis, sign, side] = [["y", -1, "front"], ["y", 1, "back"], ["x", 1, "left"], ["x", -1, "right"]][best];
+      }
+    }
+    if (this.acc_h) {
+      if (now - this.hull_t > 1.0) log(`HULL taking damage (${fixed(cur.hull * 100, 1)}% left)`);
+      this.hull_t = now;
+      out.jolt(args.hits * (1.6 + this.acc_h * 40), 110, axis, sign);
+    } else {
+      if (now - this.dmg_t > 1.0) log(`shields taking damage${side ? ` (${side})` : ""} (${fixed(cur.shield * 100, 1)}% left)`);
+      out.jolt(args.hits * (1.0 + this.acc_s * 20), 60, axis, sign);
+    }
+    this.dmg_t = now;
+    this.acc_s = 0.0; this.acc_h = 0.0;
+    this.next_jolt = now + 0.07;
+  }
+
   _strike(now, why) {
     const args = this.args, out = this.out, fb = out.fb, fx = out.fx;
     this.pending = null;
+    // one missile, one shake: on 5.0 the hull drop and the warning ending can both report the same strike (15:01:08)
+    if (now - this.strike_t < 1.0) return;
+    this.strike_t = now;
     log(`MISSILE STRIKE (${why})`);
     let axis = random.choice(["x", "y"]), sign = random.choice([-1, 1]);
     for (const [dt, fade, ms] of [[0, 1.0, 220], [0.22, 0.55, 140], [0.4, 0.3, 110]]) {

@@ -5,9 +5,13 @@
 // Living next to SC Overlay on the same PC:
 // - its own appId (gg.subliminal.sc-ffb), productName and userData folder (%APPDATA%\SC FFB), and its own
 //   single-instance lock;
-// - no local server and no fixed port: the engine is a utility process talking over Electron's message port;
+// - no local server by default: the engine is a utility process talking over Electron's message port. The one
+//   exception is the opt-in stream overlay (Settings > Stream overlay, default off), a read-only page + feed on
+//   the LAN for an OBS browser source (engine/overlay.cjs);
 // - the game's telemetry is only READ, over the one gRPC connection the engine opens. This app never writes the
-//   game's user.cfg or the GRPC_CLIENT_SERVER_ENABLED variable; the settings window only shows how to switch it on;
+//   game's user.cfg or the GRPC_CLIENT_SERVER_ENABLED variable; the settings window only shows how to switch it on.
+//   It never sends game actions, so the game's "Game Telemetry Actions" option can stay off. The 5.0 passphrase
+//   is typed in by the player and kept in settings.json on this PC; it is never logged;
 // - runs as the normal user (no admin), and registers no global hotkeys.
 //
 // Stopping: the engine is asked to stop (it sends stop-all to the base), and killed after 3 s if it has not. A
@@ -63,10 +67,13 @@ function startEngine() {
   lastExit = null;
   const child = utilityProcess.fork(ENGINE, args, { serviceName: "SC FFB engine", stdio: "ignore" });
   engine = child;
+  let askedForPassphrase = false;
   child.on("message", (m) => {
     if (m && m.type === "status") {
       status = m;
       refreshTray();
+      // the game refused the passphrase (or wants one): open the settings once, where it is typed in
+      if (m.auth && !askedForPassphrase) { askedForPassphrase = true; openSettings(); }
     }
   });
   child.on("exit", (code) => {
@@ -101,6 +108,8 @@ function statusText() {
   if (!engine) return lastExit && lastExit !== 0 ? "Stopped (the engine quit: see the log)" : "Stopped";
   if (!status) return "Starting";
   const fake = status.base === "fake" ? " (fake base)" : "";
+  if (status.auth === "missing") return "Telemetry passphrase needed: open Settings";
+  if (status.auth === "wrong") return "Game refused the passphrase: paste the new one in Settings";
   if (status.flying) return "Flying" + fake;
   if (!status.game) return "Waiting for game" + (status.base === "none" ? ", base not found" : "") + fake;
   if (status.base === "connected" || status.base === "fake") return "Base connected" + fake;
@@ -138,7 +147,7 @@ function openSettings() {
     return;
   }
   settingsWin = new BrowserWindow({
-    width: 560, height: 820, title: "SC FFB settings", icon: path.join(ASSETS, "icon.png"),
+    width: 860, height: 820, title: "SC FFB settings", icon: path.join(ASSETS, "icon.png"),
     autoHideMenuBar: true, backgroundColor: "#0d0e0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -147,13 +156,16 @@ function openSettings() {
   settingsWin.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
   settingsWin.webContents.on("will-navigate", (e, url) => { e.preventDefault(); external(url); });
   settingsWin.loadFile(path.join(__dirname, "settings.html"));
-  settingsWin.on("closed", () => { settingsWin = null; });
+  settingsWin.on("closed", () => { settingsWin = null; closeControllers(); });
 }
 
 /** Defaults and help text come from the engine's own flag table, so the window cannot drift from the engine. */
 function readSettings() {
   const { STRENGTHS } = require("../engine/bridge.cjs");
-  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "" };
+  const defaults = { "stick-x": "roll", "fire-joy": 1, "fire-group-button": 1, "fire-all-button": 6, "game-dir": "", passphrase: "",
+    overlay: false, "overlay-port": 2943,
+    "pitch-device": "", "pitch-axis": "y", "pitch-invert": false, "thrust-device": "", "thrust-axis": "z", "thrust-invert": false,
+    "brake-device": "", "brake-button": 1, "boost-device": "", "boost-button": 1 };
   for (const [name, def] of STRENGTHS) defaults[name] = def;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* first run: defaults */ }
@@ -164,6 +176,9 @@ function readSettings() {
     values: { ...defaults, ...norm },
     strengths: STRENGTHS.filter(([name]) => name !== "master").map(([name, def, help]) => ({ name, def, help })),
     file: settingsFile(),
+    auth: status && status.auth ? status.auth : "",
+    lan: require("../engine/overlay.cjs").lanAddress(),
+    inputs: Object.entries(require("../engine/inputs.cjs").INPUTS).map(([name, { kind, ask }]) => ({ name, kind, ask })),
   };
 }
 
@@ -173,7 +188,10 @@ ipcMain.handle("settings:save", async (_e, values) => {
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { /* new file */ }
   const out = { ...saved, ...values };
+  // flight inputs were winmm joystick ids before they moved to HID (vjoy-1 etc.): drop the old keys
+  for (const n of ["pitch", "thrust", "brake", "boost"]) delete out[`${n}-joy`];
   if (!out["game-dir"]) delete out["game-dir"];
+  if (!out.passphrase) delete out.passphrase;
   fs.writeFileSync(settingsFile(), JSON.stringify(out, null, 2) + "\n");
   await restartEngine();   // the engine reads settings.json when it starts
   return true;
@@ -221,6 +239,56 @@ ipcMain.handle("settings:detect-button", async () => {
     if (latest && now - latest.since >= HOLD_MS) return { joy: latest.joy, button: latest.button };
   }
   return { error: "No button held for a second within 15 seconds." };
+});
+
+/** Flight inputs: one set of HID game controllers (engine/hid.cjs), open while the settings window is, read by the live
+ *  readout and by Detect. Every button (vJoy: 128) and axis (X..Dial); devices by id, vjoy-1 = Joystick Gremlin's
+ *  virtual joystick 1. Reads only. */
+let controllers = null;
+const flightControllers = () => {
+  if (!controllers) controllers = new (require("../engine/hid.cjs").Controllers)(null);
+  return controllers;
+};
+function closeControllers() {
+  if (controllers) controllers.close();
+  controllers = null;
+}
+
+/** Detect: watches every game controller for 5 s and returns the axis that moved most from where it rested
+ *  ({ device, axis, invert }: invert when it moved the negative way for "pull back" / "forward"), or the first button
+ *  newly pressed ({ device, button }). The choosing logic is engine/inputs.cjs, tested in test/. */
+let detecting = false;
+ipcMain.handle("settings:detect-input", async (_e, name) => {
+  const { INPUTS, detect } = require("../engine/inputs.cjs");
+  if (!Object.prototype.hasOwnProperty.call(INPUTS, name)) return { error: "Unknown input." };
+  if (detecting) return { error: "Already detecting." };
+  detecting = true;
+  try {
+    return await detect(INPUTS[name].kind, { controllers: flightControllers(), seconds: 5 });
+  } catch (e) {   // every Detect ends with an answer the window can show
+    return { error: `Detect failed: ${e.message}` };
+  } finally {
+    detecting = false;
+  }
+});
+
+/** Flight inputs' live readout: each input's value as the engine reads it (-1..1, true/false, null = not readable). */
+ipcMain.handle("settings:read-inputs", (_e, values) => {
+  const { INPUTS, config, value } = require("../engine/inputs.cjs");
+  const ctl = flightControllers();
+  if (!detecting) ctl.poll(Date.now() / 1000);
+  const args = {};
+  for (const [k, v] of Object.entries(values || {})) args[k.replace(/-/g, "_")] = v;
+  const out = {};
+  for (const name of Object.keys(INPUTS)) out[name] = value(config(args, name), ctl.state((config(args, name) || {}).device));
+  return out;
+});
+
+/** The game controllers SC FFB can see: [{ id, name }]. A device HidHide hides is not in it. */
+ipcMain.handle("settings:list-controllers", () => {
+  const ctl = flightControllers();
+  if (!detecting) ctl.poll(Date.now() / 1000);
+  return ctl.list();
 });
 
 // ---- updates ------------------------------------------------------------------------------------------------

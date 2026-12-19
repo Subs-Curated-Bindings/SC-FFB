@@ -49,6 +49,7 @@ class Flight {
     if (sp.length > 2 && last[0] - first[0] > 0.1) accel = (last[1] - first[1]) / (last[0] - first[0]);
     this.accel_s += this.accel_t ? (accel - this.accel_s) * pyMin(1.0, (now - this.accel_t) / 0.8) : 0.0;
     this.accel_t = now;
+    S.accel_s = this.accel_s; // for the G-strain heartbeat (systems.cjs)
   }
 
   tick(now, live, fresh) {
@@ -140,6 +141,7 @@ class Flight {
     const rawG = ready && !qt ? pyMax(Math.hypot(lat, S.vert) / 9.81, S.g - 1 - Math.abs(accel_s) / 9.81) : 0.0;
     this.turn_s += (rawG - this.turn_s) * 0.4; // ~0.5 s smoothing: raw jumped 0 -> 9.5 -> 0 G within a second
     const turnG = this.turn_s;
+    S.turn_g = turnG; // for the G-strain heartbeat (systems.cjs)
     const dx = args.stick_x === "yaw" ? Math.abs(this.trigger.x) : 0.0;
     const dy = Math.abs(this.trigger.y);
     const shareY = dx + dy > 0.05 ? dy / (dx + dy) : 1.0;

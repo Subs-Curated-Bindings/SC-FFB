@@ -2,6 +2,14 @@
 // Reads Star Citizen's telemetry feed (gRPC, 127.0.0.1:2942) into S, the latest state. Port of telemetry.py.
 // Python reads on a background thread; here the stream's frames arrive on the event loop between the main loop's
 // 20 ms ticks, which gives the same "latest state" picture.
+//
+// Star Citizen 5.0 (CIG's official Telemetry, 2026-12-18) needs a passphrase: every call sends
+// "authorization: Bearer <passphrase>", copied by the player from Options > Comms, FOIP, VR & Head Tracking > Game
+// Telemetry Passphrase. 4.10 ignores the header. A wrong or missing passphrase ends the call with UNAUTHENTICATED; then
+// we stop dialing, as CIG's own client does: retrying with the same passphrase only feeds the game's throttle (after a
+// burst of wrong ones the game refuses EVERY client for up to 1 s, StarDeck included). The player saves a new one in
+// the settings, which restarts the engine. 5.0's schema is 4.10's plus new fields, so every 4.10 field below still
+// reads the same; the 5.0 fields (game, header, master_mode, quantum_travel) replace 4.10 guesses where present.
 const grpc = require("@grpc/grpc-js");
 const protobuf = require("protobufjs");
 require("protobufjs/ext/descriptor");
@@ -10,7 +18,7 @@ const { Deque } = require("./common.cjs");
 
 const METHOD = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream";
 
-let Resp = null, ANN = {};
+let Resp = null, ANN = {}, QT_TRAVELING = -1, MM_NAV = -1, GS_IN_GAME = -1, OP_MISSILE = -1;
 
 /** Builds the message classes from a FileDescriptorSet (schema.load reads it out of the player's game). */
 function loadSchema(data) {
@@ -20,6 +28,12 @@ function loadSchema(data) {
   const ann = root.lookupType("sc.game.telemetry.v1.VehicleAnnunciator").fields.hit.resolvedType;
   ANN = {};
   for (const [name, number] of Object.entries(ann.values)) ANN[number] = name.replace("ANNUNCIATOR_STATE_", "");
+  // 5.0 enums; absent in 4.10's schema (then -1, which no frame carries)
+  const en = (type, name) => { try { return root.lookupEnum(type).values[name]; } catch { return -1; } };
+  QT_TRAVELING = en("sc.game.telemetry.v1.QuantumTravelState", "QUANTUM_TRAVEL_STATE_TRAVELING");
+  MM_NAV = en("sc.game.telemetry.v1.VehicleMasterMode", "VEHICLE_MASTER_MODE_NAVIGATION");
+  GS_IN_GAME = en("sc.game.telemetry.v1.GameState", "GAME_STATE_IN_GAME");
+  OP_MISSILE = en("sc.game.telemetry.v1.ActorOperatorMode", "ACTOR_OPERATOR_MODE_MISSILE");
 }
 
 /** Quantum travel, plus 2 s after it, while the speed change settles. */
@@ -35,21 +49,30 @@ const S = {
   boost_output: 0.0,
   speed: 0.0,
   g: 0.0,
+  g_impact: 0.0,        // G for impact detection: on 5.0 the lower of the last two frames (one-frame spikes are noise)
   density: 0.0,
   guns: [],             // [name, powered, in_active_group, ready_to_fire] for every gun of the current seat
   stagger: false,       // staggered fire setting
+  missile_op: null,     // 5.0: the game's own missile operator mode (true/false); null on 4.10, which has none
   powerplants: false,
   engines: false,
   landed: false,
   burn: 0.0,            // hydrogen burn rate, fraction of tank per second (smoothed)
   turn: 0.0,            // heading rate, deg/s, + = turning right (smoothed)
   vert: 0.0,            // vertical acceleration, m/s2 (change of vertical speed)
-  shields: false,       // shield generators powered (off in nav mode)
+  nav: false,           // NAV master mode: no guns (5.0 master_mode; 4.10: shield generators off)
+  gsafe: true,          // G-safe holding (it lets go while boosting, and when the pilot switches it off)
+  accel_s: 0.0,         // speed change in m/s2, smoothed, worked out by flight.cjs (+ speeding up)
+  turn_g: 0.0,          // turning G (the flight path bending), smoothed, worked out by flight.cjs
+  mm_spooled: null,     // 5.0: false while the ship spools into a new master mode; null on 4.10
   cm: new Map(),        // countermeasure type (1 decoy, 2 noise) -> amount left (Map: keeps the feed's order)
   hit: false,           // HIT annunciator flashing (taking fire)
+  shield: null,         // 5.0: overall shield level 0-1 (null: no shields, or 4.10)
+  faces: [],            // 5.0: shield level per face, Front, Back, Left, Right (1, 2 or 4 faces)
+  hull: null,           // 5.0: hull health 0-1 over all items (null: not reported, or 4.10)
   missile: 0,           // 0 none, 1 lock (MINOR_ON), 2 incoming (MAJOR_ON / MAJOR_FLASHING)
   health: 100.0,        // pilot health; 0 = destroyed
-  g_max: 0.0,           // the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported
+  g_max: 0.0,           // the ship's G gauge maximum (Gladius ~19, Stalker ~15.6); 0 when not reported (always on 5.0)
   frozen: false,        // the game is repeating one frame (menus)
   gear: 0,              // 1 retracted, 2 deploying, 3 deployed, 4 retracting (0 = not reported)
   vsi: 0.0,             // vertical speed, m/s (- = sinking)
@@ -61,7 +84,8 @@ const S = {
   qt_t: 0.0,            // last frame that looked like quantum travel
 };
 
-const state = { running: true };
+// auth: "" while fine; "missing" / "wrong" once the game refused the passphrase (we then stop dialing)
+const state = { running: true, auth: "" };
 const fuelHist = new Deque(10);   // ~0.6 s of [time, hydrogen fuel, heading, vertical speed]
 
 // protobuf reads an unset sub-message as all defaults in Python; protobufjs leaves it null. These give Python's view.
@@ -78,8 +102,8 @@ const bool = (v) => (v == null ? false : !!v);
 let call = null;
 const now_ = () => (performance.timeOrigin + performance.now()) / 1000;
 
-function start(port) {
-  reader(port);
+function start(port, passphrase = "") {
+  reader(port, String(passphrase || "").trim());
 }
 
 function stop() {
@@ -87,17 +111,19 @@ function stop() {
   if (call) call.cancel();
 }
 
-async function reader(port) {
+async function reader(port, passphrase) {
   let waiting = false;
+  const md = new grpc.Metadata();
+  if (passphrase) md.set("authorization", `Bearer ${passphrase}`);
   while (state.running) {
     const client = new grpc.Client(`127.0.0.1:${port}`, grpc.credentials.createInsecure());
     if (!waiting) { // said once, not every second while the game is closed
       log("telemetry: waiting for the game");
       waiting = true;
     }
-    let lastRaw = null, sameSince = 0.0;
+    let lastRaw = null, sameSince = 0.0, lastSeq = null;
     const code = await new Promise((resolve) => {
-      call = client.makeServerStreamRequest(METHOD, () => Buffer.alloc(0), (b) => b, {}, {});
+      call = client.makeServerStreamRequest(METHOD, () => Buffer.alloc(0), (b) => b, {}, md, {});
       call.on("data", (raw) => {
         if (!state.running) return;
         const m = Resp.decode(raw);
@@ -107,14 +133,23 @@ async function reader(port) {
           waiting = false;
         }
         S.t = now;
-        if (lastRaw === null || !raw.equals(lastRaw)) {
+        state.auth = "";
+        // Not flying in a menu. 4.10 re-sends the last frame byte-for-byte. 5.0 frames always differ (header.sequence
+        // and game.debug change), so there a repeated sequence means a re-sent frame, and game says pause menu or
+        // loading outright (PTU 5.0.205, 2026-12-18: menu_open true, every frame new).
+        const seq = m.header != null ? String(m.header.sequence) : null;
+        if (seq !== null ? seq !== lastSeq : (lastRaw === null || !raw.equals(lastRaw))) {
           lastRaw = raw;
+          lastSeq = seq;
           sameSince = now;
         }
+        const g = m.game;
+        const inMenu = g != null && (bool(g.menu_open) || (num(g.state) !== 0 && num(g.state) !== GS_IN_GAME));
         const wasFrozen = S.frozen;
-        S.frozen = now - sameSince > 3.0;
+        S.frozen = now - sameSince > 3.0 || inMenu;
         if (S.frozen !== wasFrozen) {
-          log(S.frozen ? "telemetry: game is repeating one frame (menu?) -> treating as not flying"
+          log(S.frozen ? (inMenu ? "telemetry: game menu open -> treating as not flying"
+            : "telemetry: game is repeating one frame (menu?) -> treating as not flying")
             : "telemetry: live frames again");
         }
         // health is read even out of the seat: when the ship blows up, the vehicle leaves the feed on the
@@ -122,6 +157,10 @@ async function reader(port) {
         if (m.actor != null && sub(m.actor, "vitals").health != null) {
           S.health = num(m.actor.vitals.health.current);
         }
+        // 5.0 says when the seat is in missile operator mode (PTU 5.0.205: switches with the red button, and stays
+        // COMBAT on a power-down, where the guns-not-ready guess below took a power-down for missile mode)
+        S.missile_op = m.header != null ? num(sub(sub(m, "actor"), "state").operator_mode) === OP_MISSILE : null;
+        S.shield = null; S.faces = []; S.hull = null;
         S.seated = m.vehicle != null;
         if (S.seated) {
           const v = sub(m.vehicle, "state");
@@ -134,9 +173,12 @@ async function reader(port) {
           // G-safe (and sometimes ESP) off, but its G is never 0 and its speed keeps changing. A jump that
           // starts from a standstill (speed frozen at 0) is NOT caught: the Galaxy also sat at 0 for 4 min
           // with both flags off and no fuel used (17:17), which was not a jump.
+          // 5.0 says it outright: quantum_travel.state TRAVELING (only on ships with a quantum drive).
           const st = sub(flight, "settings");
           const speed = num(ins.speed);
-          if (!bool(sub(st, "ifcs_esp").active) && !bool(sub(st, "ifcs_g_safe").active) && num(gm.current) === 0.0
+          if (v.quantum_travel != null) {
+            if (num(v.quantum_travel.state) === QT_TRAVELING) S.qt_t = now;
+          } else if (!bool(sub(st, "ifcs_esp").active) && !bool(sub(st, "ifcs_g_safe").active) && num(gm.current) === 0.0
             && speed > 1 && speed === S.speed) {
             S.qt_t = now;
           }
@@ -144,8 +186,17 @@ async function reader(port) {
           S.speed = speed;
           S.boost = bool(boost.engaged);
           S.boost_output = num(boost.output);
-          S.g = num(gm.current);
-          S.g_max = num(gm.max);
+          // 5.0's G reading has one-frame spikes in plain flight (4.1 -> 20.7 -> 4.2; the peak marker caught 51.6 G
+          // between two frames, no bump, 2026-12-18), while a real crash stays high for frames (Vanguard: 89, 166, 63 G).
+          // So on 5.0 an impact needs two frames in a row over the threshold; 4.10 keeps the single frame.
+          const g = num(gm.current);
+          S.g_impact = m.header != null ? Math.min(g, S.g) : g;
+          S.g = g;
+          // 4.10's g_meter.max is a steady per-ship gauge top (the C2 read 7.1 through a 1,143 G crash). 5.0's is the PEAK
+          // G pulled since the last reset: 9.2 -> 52.1 in one Vanguard flight (2026-12-18). Used as the ship's limit it
+          // would weaken G load and hide crashes (impact needs 2x it), so on 5.0 (frames carry a header) it is 'not
+          // reported': G load tops out at 15 G and impacts start at 30 G.
+          S.g_max = m.header != null ? 0.0 : num(gm.max);
           const a = sub(v, "annunciators");
           const ann = (k) => (ANN[num(a[k])] !== undefined ? ANN[num(a[k])] : "");
           S.hit = ann("hit") === "MAJOR_FLASHING";
@@ -161,12 +212,20 @@ async function reader(port) {
           const power = sub(v, "power");
           S.powerplants = bool(power.powerplants);
           S.engines = bool(power.engines);
-          S.shields = bool(power.shield_generators);
+          // NAV mode: 5.0 reports the master mode; 4.10 only showed it as shield generators off
+          S.nav = v.master_mode != null ? num(v.master_mode.mode) === MM_NAV : !bool(power.shield_generators);
+          S.mm_spooled = v.master_mode != null ? bool(v.master_mode.spooled) : null;
+          // 5.0: real damage. Shield level + faces (Front, Back, Left, Right; 1, 2 or 4) and hull health (all items).
+          // Sub's Vanguard, PTU 5.0.205: about -0.6% shield per hit; hull -0.03% to -2% per hit, destroyed near 60%.
+          S.shield = v.shields != null ? num(v.shields.level) : null;
+          S.faces = v.shields != null ? (v.shields.faces || []).map(num) : [];
+          S.hull = v.health != null ? num(v.health) : null;
           const fs = sub(flight, "state");
           S.landed = bool(fs.is_landed);
           S.gear = num(fs.gear);
           S.vsi = num(ins.vertical_speed_indicator);
           S.coupled = bool(sub(st, "ifcs_coupled").active);
+          S.gsafe = bool(sub(st, "ifcs_g_safe").active);
           S.thr = ann("thr"); S.pwr = ann("pwr"); S.cool = ann("cool"); S.qdrv = ann("qdrv");
           S.h2 = num(ins.hydrogen_fuel);
           S.boost_res = num(boost.reserves);
@@ -189,10 +248,18 @@ async function reader(port) {
     });
     call = null;
     client.close();
+    if (code === grpc.status.UNAUTHENTICATED) {
+      state.auth = passphrase ? "wrong" : "missing";
+      log(passphrase
+        ? "telemetry: the game refused the passphrase (made a new one?). Copy it again from Options > Comms, FOIP, VR & Head Tracking > Game Telemetry Passphrase into SC FFB settings"
+        : "telemetry: the game wants a passphrase. Copy it from Options > Comms, FOIP, VR & Head Tracking > Game Telemetry Passphrase into SC FFB settings");
+      break;   // retrying the same passphrase only feeds the game's throttle; saving settings restarts the engine
+    }
     if (code === grpc.status.OK) log("telemetry: stream ended");
     else if (code !== grpc.status.UNAVAILABLE && state.running) log(`telemetry: ${grpc.status[code]}`);
     if (!state.running) break;
-    await new Promise((r) => setTimeout(r, 1000));
+    // RESOURCE_EXHAUSTED: the game's throttle after wrong passphrases (ours or another app's) lasts up to 1 s
+    await new Promise((r) => setTimeout(r, code === grpc.status.RESOURCE_EXHAUSTED ? 2000 : 1000));
   }
 }
 

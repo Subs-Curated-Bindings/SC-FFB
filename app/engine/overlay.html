@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SC FFB stream overlay</title>
+<!-- OBS browser source: SC FFB's stick and the forces on it. Transparent background; size the source about 420 x 520
+     (any size works: it scales to fit). Fed by /feed on the same server (Server-Sent Events, ~30 frames/s). -->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+// Design units: a 420 x 520 board, scaled to fit the window.
+const W = 420, H = 520;
+const AMBER = "#ffb231", CYAN = "#45d0e0", RED = "#ff5a4d", TEXT = "#e3e2e2", DIM = "rgba(227,226,226,0.55)";
+const FONT = "Bahnschrift, 'Segoe UI', system-ui, sans-serif";
+const CX = 190, CY = 218, R = 142;         // gimbal centre and travel radius
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+
+let frame = null, lastFrameAt = 0;
+const stick = { x: 0, y: 0 }, trail = [];
+const pulses = [];                           // { x, y, axis, sign, st, t }
+const ticker = [];                           // { text, t, hot }
+let gShown = 0, rumbleShown = 0;
+let lastBeats = null, beatT = -1e9, strainShown = 0;   // G-strain heartbeat (systems.heart in the engine)
+const HOT = /HIT|STRIKE|IMPACT|DESTROYED|FIRE/;
+
+function connect() {
+  const es = new EventSource("/feed");
+  es.onmessage = (e) => {
+    frame = JSON.parse(e.data);
+    lastFrameAt = performance.now();
+    const f = frame.force, h = frame.heart, t = performance.now();
+    if (h) {
+      if (lastBeats !== null && h.beats !== lastBeats) beatT = t;
+      lastBeats = h.beats;
+    }
+    // a heartbeat reaches the stick as two short forward knocks (lub-dub): drawn as the heart, not as hit rings
+    const beating = h && h.bpm !== null && t - beatT < 300;
+    if (f) for (const p of f.pulses) if (!(beating && p.axis === "y" && p.sign > 0)) pulses.push({ x: stick.x, y: stick.y, ...p, t });
+    for (const text of frame.events) {
+      if (ticker.length && ticker[0].text === text && performance.now() - ticker[0].t < 1500) { ticker[0].t = performance.now(); continue; }
+      ticker.unshift({ text, t: performance.now(), hot: HOT.test(text) });
+    }
+    ticker.length = Math.min(ticker.length, 4);
+  };
+  // EventSource reconnects by itself (retry: 1000 from the server)
+}
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(window.innerWidth * dpr);
+  canvas.height = Math.round(window.innerHeight * dpr);
+  const s = Math.min(canvas.width / W, canvas.height / H);
+  ctx.setTransform(s, 0, 0, s, (canvas.width - W * s) / 2, (canvas.height - H * s) / 2);
+}
+window.addEventListener("resize", resize);
+
+function arrow(x, y, dx, dy, color, width) {
+  const len = Math.hypot(dx, dy);
+  if (len < 2) return;
+  const ux = dx / len, uy = dy / len, head = Math.min(16, len * 0.5);
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx - ux * head * 0.6, y + dy - uy * head * 0.6); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + dx, y + dy);
+  ctx.lineTo(x + dx - ux * head - uy * head * 0.55, y + dy - uy * head + ux * head * 0.55);
+  ctx.lineTo(x + dx - ux * head + uy * head * 0.55, y + dy - uy * head - ux * head * 0.55);
+  ctx.closePath(); ctx.fill();
+}
+
+/** A heart centred on (x, y), about 2 * r wide. */
+function heart(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.8, y - r * 1.25, x, y - r * 0.45);
+  ctx.bezierCurveTo(x + r * 0.8, y - r * 1.25, x + r * 1.5, y - r * 0.1, x, y + r * 0.9);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function panel(x, y, w, h) {
+  ctx.fillStyle = "rgba(13,14,15,0.62)";
+  ctx.strokeStyle = "rgba(255,178,49,0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke();
+}
+
+function draw(now) {
+  const live = frame && now - lastFrameAt < 2000;
+  const f = live && frame.force;
+  const flying = live && frame.flying;
+  const target = live && frame.stick ? frame.stick : { x: 0, y: 0 };
+  stick.x += (target.x - stick.x) * 0.45;
+  stick.y += (target.y - stick.y) * 0.45;
+  trail.push({ x: stick.x, y: stick.y, t: now });
+  while (trail.length && now - trail[0].t > 450) trail.shift();
+
+  const rumble = f ? Math.min(1, Math.hypot(f.rumble.x, f.rumble.y)) : 0;
+  rumbleShown += (rumble - rumbleShown) * 0.3;
+  const shake = rumbleShown * 4;
+  const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
+
+  ctx.clearRect(-W, -H, W * 3, H * 3);
+  panel(14, 14, 392, 382);
+
+  // header
+  ctx.font = `600 15px ${FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = AMBER;
+  ctx.fillText("FORCE FEEDBACK", 32, 38);
+  ctx.textAlign = "right";
+  ctx.fillStyle = !live ? DIM : flying ? CYAN : DIM;
+  ctx.fillText(!live ? "NO SIGNAL" : flying ? "FLYING" : frame.base === "none" ? "NO BASE" : "STANDBY", 388, 38);
+  ctx.textAlign = "left";
+
+  // gimbal: travel circle, crosshair, spring ring (thicker = stiffer centring)
+  const sx = f ? f.spring.x : 0, sy = f ? f.spring.y : 0, spring = Math.max(sx, sy);
+  ctx.save();
+  ctx.translate(jx, jy);
+  ctx.strokeStyle = "rgba(227,226,226,0.18)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(CX - R, CY); ctx.lineTo(CX + R, CY); ctx.moveTo(CX, CY - R); ctx.lineTo(CX, CY + R); ctx.stroke();
+  ctx.beginPath(); ctx.arc(CX, CY, R * 0.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = `rgba(255,178,49,${0.25 + 0.6 * spring})`;
+  ctx.lineWidth = 2 + 10 * spring;
+  ctx.beginPath(); ctx.ellipse(CX, CY, R, R, 0, 0, Math.PI * 2); ctx.stroke();
+  // damper (thick air): a haze inside the ring
+  const damp = f ? Math.max(f.damper.x, f.damper.y) : 0;
+  if (damp > 0.02) {
+    ctx.fillStyle = `rgba(69,208,224,${0.12 * damp})`;
+    ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // jolts: an expanding ring from where the stick was, and a flash arrow the way it was knocked
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i], age = (now - p.t) / 500;
+    if (age >= 1) { pulses.splice(i, 1); continue; }
+    const px = CX + p.x * R, py = CY + p.y * R;
+    ctx.strokeStyle = `rgba(255,90,77,${(1 - age) * (0.4 + 0.6 * p.st)})`;
+    ctx.lineWidth = 3 + 5 * p.st * (1 - age);
+    ctx.beginPath(); ctx.arc(px, py, 12 + age * (50 + 70 * p.st), 0, Math.PI * 2); ctx.stroke();
+    // + = forward (up on screen) on the y axis, right on the x axis
+    const L = (40 + 70 * p.st) * (1 - age * 0.5);
+    const dx = p.axis === "x" ? p.sign * L : 0, dy = p.axis === "y" ? -p.sign * L : 0;
+    ctx.globalAlpha = 1 - age;
+    arrow(px, py, dx, dy, RED, 5);
+    ctx.globalAlpha = 1;
+  }
+
+  // trail + stick dot
+  const sxp = CX + stick.x * R, syp = CY + stick.y * R;
+  for (let i = 1; i < trail.length; i++) {
+    const a = (trail[i].t - (now - 450)) / 450;
+    ctx.strokeStyle = `rgba(69,208,224,${0.5 * a})`;
+    ctx.lineWidth = 6 * a;
+    ctx.beginPath();
+    ctx.moveTo(CX + trail[i - 1].x * R, CY + trail[i - 1].y * R);
+    ctx.lineTo(CX + trail[i].x * R, CY + trail[i].y * R);
+    ctx.stroke();
+  }
+  // held push: an amber arrow from the stick the way SC FFB pushes it
+  if (f && Math.hypot(f.push.x, f.push.y) > 0.02) arrow(sxp, syp, f.push.x * R * 0.9, -f.push.y * R * 0.9, AMBER, 6);
+  ctx.fillStyle = live && frame.stick ? CYAN : DIM;
+  ctx.shadowColor = CYAN;
+  ctx.shadowBlur = 14 + 30 * rumbleShown;
+  ctx.beginPath(); ctx.arc(sxp, syp, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // axis labels
+  ctx.font = `500 11px ${FONT}`;
+  ctx.fillStyle = DIM;
+  ctx.textAlign = "center";
+  ctx.fillText("FWD", CX, CY - R - 10);
+  ctx.fillText("BACK", CX, CY + R + 12);
+  ctx.textAlign = "left";
+
+  // G bar
+  // only while flying: a crash or death reads hundreds of G for a frame or two (impacts show in the ticker)
+  const gTop = live ? frame.g_top : 15, g = flying ? Math.min(99, Math.max(0, frame.g)) : 0;
+  gShown += (g - gShown) * 0.25;
+  const bx = 368, by = 70, bh = 260, frac = Math.min(1, gShown / gTop);
+  ctx.fillStyle = "rgba(227,226,226,0.12)";
+  ctx.beginPath(); ctx.roundRect(bx, by, 16, bh, 4); ctx.fill();
+  const grad = ctx.createLinearGradient(0, by + bh, 0, by);
+  grad.addColorStop(0, CYAN); grad.addColorStop(0.6, AMBER); grad.addColorStop(1, RED);
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.roundRect(bx, by + bh * (1 - frac), 16, bh * frac, 4); ctx.fill();
+  ctx.fillStyle = TEXT;
+  ctx.font = `700 15px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.fillText(`${gShown.toFixed(1)}`, bx + 8, by + bh + 22);
+  ctx.font = `500 11px ${FONT}`;
+  ctx.fillStyle = DIM;
+  ctx.fillText("G", bx + 8, by + bh + 38);
+  ctx.textAlign = "left";
+
+  // G strain: red closing in from the edges as it builds; blacked out: the panel goes dark, pulsing with each beat
+  const h = live ? frame.heart : null;
+  strainShown += ((h ? h.strain : 0) - strainShown) * 0.1;
+  const sinceBeat = now - beatT;
+  const thump = Math.exp(-sinceBeat / 110) + 0.6 * Math.exp(-Math.max(0, sinceBeat - 170) / 90) * (sinceBeat > 170 ? 1 : 0);
+  if (strainShown > 0.03 || (h && h.out)) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(14, 14, 392, 382, 10); ctx.clip();
+    const vg = ctx.createRadialGradient(CX, CY, R * 0.35, CX, CY, R * 1.6);
+    vg.addColorStop(0, "rgba(120,0,0,0)");
+    vg.addColorStop(1, `rgba(150,0,0,${Math.min(0.8, strainShown * 0.7 + 0.15 * thump * strainShown)})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(14, 14, 392, 382);
+    if (h && h.out) {
+      ctx.fillStyle = `rgba(0,0,0,${0.82 - 0.12 * thump})`;
+      ctx.fillRect(14, 14, 392, 382);
+      ctx.font = `700 26px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = `rgba(255,90,77,${0.7 + 0.3 * thump})`;
+      ctx.fillText("BLACKED OUT", 210, CY);
+      ctx.textAlign = "left";
+    }
+    ctx.restore();
+  }
+  if (h && (h.bpm !== null || h.out)) {
+    const s = 1 + 0.35 * thump;
+    heart(42, 366, 13 * s, h.out || h.strain > 0.6 ? RED : "#ff7a6b");
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillStyle = TEXT;
+    const bpm = h.bpm !== null ? String(h.bpm) : "--";
+    ctx.fillText(bpm, 62, 368);
+    const w = ctx.measureText(bpm).width;
+    ctx.font = `500 11px ${FONT}`;
+    ctx.fillStyle = DIM;
+    ctx.fillText("BPM", 62 + w + 5, 369);
+  }
+
+  // ticker
+  const shown = ticker.filter((e) => now - e.t < 6000);
+  if (shown.length) {
+    panel(14, 406, 392, 26 + 24 * shown.length);
+    ctx.font = `600 16px ${FONT}`;
+    shown.forEach((e, i) => {
+      const age = (now - e.t) / 6000;
+      ctx.globalAlpha = i === 0 ? 1 : Math.max(0.25, 1 - age - i * 0.15);
+      ctx.fillStyle = e.hot ? RED : i === 0 ? AMBER : TEXT;
+      ctx.fillText(e.text, 32, 432 + 24 * i);
+    });
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(draw);
+}
+
+resize();
+connect();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

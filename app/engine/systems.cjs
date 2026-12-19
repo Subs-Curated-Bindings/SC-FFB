@@ -42,6 +42,12 @@ class Systems {
     this.felt = new Set();                       // warnings being felt (for the log)
     this.next_sputter = 0.0; this.boost_was = false; this.coughs = [];
     this.qt = false; this.last_qdrv = null; this.qt_upd = 0.0; this.qt_t = 0.0;
+    this.nav = null; this.mm_t = null; this.mm_upd = 0.0;
+    this.strain = 0.0; this.strain_t = null; this.next_beat = 0.0; this.straining = false;
+    this.out_t = null; this.blacked = false;
+    // the heartbeat as the stream overlay shows it (read-only for overlay.cjs): bpm null when no heartbeat,
+    // beats counts every lub-dub sent to the stick so a page can pulse in step
+    this.heart = { strain: 0.0, bpm: null, out: false, beats: 0 };
   }
 
   tick(now, live, ready) {
@@ -52,6 +58,7 @@ class Systems {
     }
     if (S.ship !== this.ship) { // new ship / back in the seat: take its state as it is
       this.ship = S.ship; this.landed = S.landed; this.gear = S.gear; this.coupled = S.coupled;
+      this.nav = S.nav; this.mm_t = null;
       this.vsi.clear();
       this.warn_since.clear();
     }
@@ -100,6 +107,8 @@ class Systems {
 
     this._rough(now, ready);
     this._quantum(now);
+    this._strain(now, ready);
+    if (S.mm_spooled !== null) this._masterMode(now);
   }
 
   /** Damage / heat roughness, low-fuel sputter and the boost running dry, all on the one 'rough' effect. */
@@ -157,6 +166,69 @@ class Systems {
       const [, st, dur] = this.coughs.shift();
       out.periodic("rough", st, 45, { duration: Math.trunc(dur * 1000) });
     }
+  }
+
+  /** 5.0: switching NAV <-> SCM. While the ship spools into the new mode (master_mode.spooled false: ~5.4 s into
+   *  NAV, ~0.2 s into SCM on the Vanguard, 2026-12-18) a hum builds and quickens; once spooled, a settle: a shove
+   *  back into NAV, a lurch forward into SCM. The hum rides the 'launch' effect with a short lifetime, so it ends by
+   *  itself. 4.10 has no spool flag, so this is 5.0 only. */
+  _masterMode(now) {
+    const args = this.args, out = this.out;
+    if (S.nav !== this.nav) {
+      log(`${S.nav ? "NAV" : "SCM"} mode: spooling`);
+      this.nav = S.nav; this.mm_t = now;
+    }
+    if (this.mm_t === null) return;
+    const t = now - this.mm_t;
+    if (!S.mm_spooled && t < 8.0) {
+      if (now - this.mm_upd >= 0.1) {
+        out.periodic("launch", args.quantum * pyMin(0.25, 0.1 + t * 0.03), Math.trunc(pyMax(35, 80 - t * 9)), { duration: 300 });
+        this.mm_upd = now;
+      }
+    } else {
+      log(`${this.nav ? "NAV" : "SCM"} mode ready (${fixed(t, 1)} s)`);
+      out.queue.push([now, args.quantum * 0.3, 90, "y", this.nav ? -1 : 1]);
+      this.mm_t = null;
+    }
+  }
+
+  /** G strain: the pilot's heartbeat in the stick as a blackout comes on, pounding through it and slowing as they
+   *  come round (Sub, 2026-12-18). The feed has no blackout or consciousness field, and its heart rate stays at
+   *  59-61 bpm even at 20 G, so strain is modelled, fitted to a recorded flight with the screen measured frame by
+   *  frame (FINDINGS: "G-LOC on 5.0"). Strain only builds while G-safe is not holding (G-safe keeps you conscious),
+   *  and the direction matters: forward boost above 12 G (the G meter tops out at 20.6, so this uses the real speed
+   *  change), braking above only 4 G, turning (the G load flight.cjs works out) above 7 G. Fitted to two
+   *  recordings: 20 G forward for ~3.5 s, ~5.6 G braking for 6 s and ~11-13 G pulling up for ~3 s all blacked
+   *  Sub out; 15 G forward for 2.5 s did not. At 1.0 the model says you are out: the game
+   *  holds the screen black 4-7 s, so the heartbeat stays at full for 5 s, then fades as strain drains (~0.1/s). */
+  _strain(now, ready) {
+    const args = this.args, out = this.out;
+    const dt = this.strain_t === null ? 0 : pyMin(0.25, now - this.strain_t);
+    this.strain_t = now;
+    const a = S.accel_s / 9.81; // + speeding up, - slowing down
+    // over 25 G is a crash (the G meter itself tops out at 20.6): damage.cjs knocks for it, it is not a G-LOC
+    const rate = !ready || S.gsafe || S.g > 25 ? 0
+      : pyMax(0, a - 12) / 16 + pyMax(0, -a - 4) / 8 + pyMax(0, S.turn_g - 7) / 10;
+    if (this.out_t !== null && now - this.out_t > 5.0) this.out_t = null;
+    if (this.out_t === null) this.strain = clamp(this.strain + (rate > 0 ? dt * rate : -dt * 0.1));
+    if (this.strain >= 1.0 && this.out_t === null && !this.blacked) {
+      log(`G-LOC: blacked out (model): heartbeat at full`); this.out_t = now; this.blacked = true;
+    }
+    if (this.strain < 0.5) this.blacked = false;
+    const on = this.strain > (this.straining ? 0.3 : 0.5);
+    if (on !== this.straining) {
+      log(on ? `G STRAIN: heartbeat (${fixed(S.g, 1)} G: ${fixed(a, 1, true)} along the flight path, ${fixed(S.turn_g, 1)} turning)` : "G strain eased");
+      this.straining = on;
+    }
+    if (on && now >= this.next_beat) { // lub-dub, quicker and harder as the strain builds
+      const k = (this.strain - 0.3) / 0.7;
+      const st = args.g_strain * (0.5 + 0.5 * k);
+      out.queue.push([now, st, 100, "y", 1], [now + 0.16, st * 0.75, 80, "y", 1]);
+      this.next_beat = now + 1.1 - 0.6 * k;
+      this.heart.beats += 1;
+    }
+    Object.assign(this.heart, { strain: this.strain, bpm: on ? Math.round(60 / (1.1 - 0.6 * (this.strain - 0.3) / 0.7)) : null,
+      out: this.out_t !== null });
   }
 
   /** Quantum travel: a heavy shove back on entry, a low drone while travelling, a lurch forward and

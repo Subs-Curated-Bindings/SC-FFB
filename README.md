@@ -2,8 +2,8 @@
 
 **Status:** a Windows app for the [MOZA AB6](https://subliminal.gg/mysetup#force-feedback), tested in real flights on
 Star Citizen **LIVE 4.10**. Download it from the [Releases page](https://github.com/Subs-Curated-Bindings/SC-FFB/releases/latest).
-The 5.0 PTU does not send any telemetry yet, so SC FFB can't work there until CIG switches the feed on (see
-`FINDINGS.md`).
+**Star Citizen 5.0** (CIG's official Telemetry, from PTU 5.0.205) needs the next version, which reads 5.0's feed
+with your telemetry passphrase. It connects to the 5.0 PTU; flights on 5.0 are still being tested.
 
 Star Citizen has a built-in telemetry feed: your ship's speed, G load, boost, warnings, weapons and more, sent live to
 your own PC. This bridge reads that feed and turns it into forces on a [MOZA AB6](https://subliminal.gg/mysetup#force-feedback) force-feedback flight base.
@@ -36,15 +36,21 @@ The stick stays limp until your ship powers up. Then:
 - Windows 10 or 11, and a **[MOZA AB6](https://subliminal.gg/mysetup#force-feedback)** flight base. The AB9 is untested.
 - **MOZA Cockpit** running, with the base in **Telemetry** or **Integrated** mode. DirectInput mode ignores the
   bridge.
-- In Cockpit, set **Spring to 0** and overall strength to 100. Cockpit's own spring and damper are always on and add
-  to the bridge's forces. At Spring 100 the bridge can barely move the stick. Check these after a firmware update or
-  a power cut: they can reset.
-- **Star Citizen's telemetry switched on.** It's off by default. On LIVE 4.10, run this once in PowerShell, then
-  restart the RSI Launcher:
+- In Cockpit, **Basic Settings**: Spring, Damper, Inertia and Friction at 0; Overall Force Feedback Intensity and Game
+  Force Feedback Gain at 100. **Advanced Settings**: Adaptive Centering Compensation off (or Effect Strength 0).
+  Cockpit's own effects are always on and add to the bridge's forces: at Spring 100 the bridge can barely move the
+  stick, and the stick never goes limp in a menu. Check these after a firmware update or a power cut: they can reset.
+- **Star Citizen's telemetry switched on.** It's off by default.
+  - **5.0 and later:** in the game, open **Options > Comms, FOIP, VR & Head Tracking** and scroll to the end. Set
+    **Game Telemetry** to **Yes**. Click **Game Telemetry Passphrase** to copy it, and paste it into SC FFB's settings
+    under **General**. Leave **Local Services Access** on **Local Only**. SC FFB doesn't need **Game Telemetry Actions**
+    (it never sends anything to the game) or **Game Telemetry Debug Info**. If you click **Regenerate** in the game,
+    paste the new passphrase into SC FFB again: the tray says so when the game refuses the old one.
+  - **LIVE 4.10:** run this once in PowerShell, then restart the RSI Launcher. 4.10 has no passphrase.
 
-  ```
-  setx GRPC_CLIENT_SERVER_ENABLED true
-  ```
+    ```
+    setx GRPC_CLIENT_SERVER_ENABLED true
+    ```
 
 ## Install
 
@@ -64,9 +70,45 @@ stick within 0.6 seconds, even if the app crashes.
 
 ## Settings
 
-Every force has its own strength, from off to full, in the settings window. **Master** is a hard ceiling over
-everything; start at 50% if you're unsure. Saving restarts the engine with the new settings. The installed app keeps
+The settings window has a menu on the left (General, Your stick, Flight inputs, Forces, Stream overlay, Other bases,
+About) and a search box over every page. Every force has its own strength, from off to full, under **Forces**.
+**Master** (under General) is a hard ceiling over everything; start at 50% if you're unsure. Saving restarts the engine with the new settings. The installed app keeps
 its settings, log and the MOZA SDK in `%APPDATA%\SC FFB`.
+
+### Stream overlay
+
+For streamers: an OBS browser source that shows chat what the stick is doing. A dot shows where your stick is (the
+joystick the game sees, so after any Joystick Gremlin curves), an arrow shows the push SC FFB is giving it, a ring
+shows how stiff the centering is, and hits flash as red rings. There's also a G meter and a short list of events
+(TAKING FIRE, MISSILE STRIKE, BOOST, ...). The background is transparent.
+
+Switch it on under **Stream overlay** in the settings and Save. SC FFB then serves the overlay on your local network,
+by default on port 2943. In OBS, add a **Browser** source with the URL the settings window shows (for example
+`http://192.168.1.10:2943/`), about 420 x 520. If OBS runs on a second PC, Windows asks once to allow SC FFB on
+private networks: allow it. The overlay is read-only and only carries the stick position, the forces and those
+event names: never your passphrase, name, location or anything else from the game.
+
+### Flight inputs
+
+The game tells SC FFB how hard a G pull is, but not which way it goes: a retro-thrust stop (thrown forward, red-out)
+looks the same as a flip-and-burn (pushed into the seat, blackout), and a pull-up the same as a push-over. Your own
+inputs say which way. Under **Flight inputs**, click **Detect** next to each one and move or press it within 5 seconds:
+
+- **Stick pitch:** pull the stick all the way back.
+- **Forward thrust:** push your throttle (or strafe-forward axis) all the way forward.
+- **Space brake** and **Boost** (optional): press the button.
+
+SC FFB takes the axis that moved most, or the first button pressed, on any game controller Windows sees. It reads
+every button and axis (vJoy has 128 buttons and 8 axes: X, Y, Z, Rx, Ry, Rz, Slider, Dial). With Joystick Gremlin
+and HidHide, those are the vJoy devices, the same ones the game sees, and **vJoy 1** is Gremlin's virtual joystick 1.
+It sets **Invert** for you when the axis moved the other way; the bar under each one shows what SC FFB reads. For a
+button, press it and let go: vJoy only reports after something on it changes, so the release is what tells the button
+apart from switches that stay on. Save to use them. For now SC FFB only reads these inputs; no force uses them yet.
+
+The settings list the controllers SC FFB can see. Pick the devices Star Citizen flies by: with Joystick Gremlin,
+those are its vJoy devices, which carry your stick and throttle after Gremlin's curves, not the real hardware that
+HidHide hides. Only if you fly a device directly and it isn't in the list, add SC FFB (`SC FFB.exe` in its install
+folder) to HidHide's Applications list.
 
 ## How it works, and what we learned
 
@@ -126,6 +168,24 @@ npm run dist
 - `npm run dist` builds the installer in `app/release/`, without MOZA's SDK. It publishes nothing.
 - `--fake` logs every base command instead of sending it, in both the engine and the app.
 - `node app/tools/compare-logs.cjs before.log after.log` compares two replay logs (see `tests/README.md`).
+- `--input-log inputs.csv` (JavaScript engine only) writes the flight inputs and the stick's x/y about 20 times a
+  second, with UTC `HH:MM:SS.mmm` times, to line up with the game's telemetry and screen recordings. Pitch and
+  thrust are -1 to 1 (+ = stick pulled back, + = forward thrust), brake and boost 1 or 0, blank when not set up.
+  The inputs themselves are `pitch-device`, `pitch-axis`, `pitch-invert`, `thrust-device`, ..., `brake-device`,
+  `brake-button`, `boost-device`, `boost-button` (device `vjoy-1` etc., empty = not set up), set by the settings
+  window's Detect. `node tools/hid-inputs.cjs` lists the game controllers SC FFB sees and prints what you move;
+  `node tools/hid-inputs.cjs --detect button` (or `axis`) runs the settings window's Detect in the terminal.
+- `npm test` runs the unit tests in `app/test/`: Detect's choosing logic, with fake joysticks, and the settings
+  window's menu, pages and search in a hidden Electron window (every setting saves unchanged whichever page is open).
+
+## Your data
+
+SC FFB reads your game's telemetry on your own PC and turns it into forces on your base. It sends none of it
+anywhere: no accounts, no analytics. It keeps only its settings (your passphrase included) and a log of what it
+did in `%APPDATA%\SC FFB` on your PC; the log never holds the passphrase. Delete that folder to remove everything.
+If you switch on the stream overlay, it also serves the stick position and forces (nothing else) on your local
+network. It goes online for two things only: MOZA's SDK download from MOZA's site, and the update check on this GitHub repo.
+Support and privacy questions: open an [issue](https://github.com/Subs-Curated-Bindings/SC-FFB/issues).
 
 ## Credits
 

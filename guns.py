@@ -96,11 +96,20 @@ class Guns:
         firing_names = ()
         # every gun not-ready at once = missile mode (the red button). An empty capacitor does NOT show here: the
         # guns stay ready_to_fire, and LIVE sends no capacitor or pip level (Sub 2026-12-02), so it can't be felt
-        mm = bool(live and S.shields and S.guns and not any(g[3] for g in S.guns))
+        # 5.0 reports missile mode itself; 4.10 only through the guns
+        mm = bool(live and S.missile_op) if S.missile_op is not None else bool(live and not S.nav and S.guns and not any(g[3] for g in S.guns))
         if mm != self.missile_mode:
             self.missile_mode = mm
             log("missile mode: trigger launches missiles" if mm else "gun mode")
+            # confirmation: two short ticks at launch strength into missile mode, one back to guns (not on menu / seat exit)
+            if mm or live:
+                st = clamp(args.launch)
+                out.queue.append((now, st, 50, "y", 1))
+                if mm:
+                    out.queue.append((now + 0.15, st, 50, "y", 1))
+                out.queue.sort(key=lambda q: q[0])
         pressed = half or full
+        # the missile leaves on the press; the feed has no launch event, so a press in missile mode is always felt
         if self.missile_mode and pressed and not self.was_pressed and now >= self.next_launch:
             # missile leaves the rail: a knock back, then the motor's rumble fading over half a second
             log("missile away")
@@ -119,7 +128,7 @@ class Guns:
                             duration=600)       # start=False style update: fade without restarting the wave
             elif lt >= 0.6:
                 self.launch_t = None
-        if live and S.shields and (half or full) and not self.missile_mode:   # shields off = nav mode
+        if live and not S.nav and (half or full) and not self.missile_mode:   # no guns in nav mode
             powered = [g for g in S.guns if g[1]]
             group = [g for g in powered if g[2]] or powered
             # ready_to_fire false = that gun can't shoot (seen one gun at a time, likely damage): not felt

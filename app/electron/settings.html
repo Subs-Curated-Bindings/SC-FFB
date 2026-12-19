@@ -9,7 +9,7 @@
   @font-face { font-family: "Space Grotesk"; font-weight: 500 700; font-display: swap; src: url("fonts/SpaceGrotesk-latin.woff2") format("woff2"); }
   @font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("fonts/Inter-latin.woff2") format("woff2"); }
   :root { color-scheme: dark; --bg: #0d0e0f; --panel: #1b1c1c; --panel-high: #292a2a; --field: #171717; --line: #262626;
-    --text: #e3e2e2; --dim: #d6c4ae; --outline: #9f8e7a; --accent: #ffb231; --on-accent: #452b00; }
+    --text: #e3e2e2; --dim: #d6c4ae; --outline: #9f8e7a; --accent: #ffb231; --on-accent: #452b00; --line-strong: #524534; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
   main { padding: 18px 20px 90px; }
@@ -24,13 +24,20 @@
   .row small { grid-column: 2 / 4; color: var(--dim); margin-top: -4px; font-size: 12px; }
   .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
-  input[type=number], input[type=text], select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; }
+  input[type=number], input[type=text], input[type=password], select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; }
   input[type=number] { width: 70px; }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
-  #detect-msg { color: var(--accent); min-height: 1.4em; font-size: 12.5px; }
+  #detect-msg, #input-msg { color: var(--accent); min-height: 1.4em; font-size: 12.5px; }
+  .found { min-width: 150px; color: var(--dim); font-size: 12.5px; }
+  .meter { position: relative; width: 150px; height: 8px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .meter::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--outline); }
+  .meter .bar { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+  .lamp { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--field); border: 1px solid var(--line); }
+  .lamp.on { background: var(--accent); border-color: var(--accent); }
+  .now { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; min-width: 44px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 10px; align-items: center; }
   footer span { color: var(--dim); font-size: 12.5px; margin-left: auto; }
   a { color: var(--accent); }
@@ -47,20 +54,90 @@
   .fankit { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
   .fankit img { width: 56px; height: 56px; flex: none; }
   .fankit div { font-size: 10.5pt; line-height: 1.45; color: var(--dim); }
+  /* Left menu + pages + search, the same as SC Overlay's settings (Sub, 2026-12-18: "I want all my apps to mimic that").
+     A page only HIDES groups (.tab-off) and search only hides groups and rows (.q-off): every input stays in the DOM,
+     so collect() still reads and saves the whole form, whichever page is open and whatever the search box says. */
+  .shell { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+  .side { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }
+  .side input[type=search] { width: 100%; background: var(--field); border: 1px solid var(--line); color: var(--text);
+    padding: 8px 10px; font: 13px "Inter", system-ui, sans-serif; border-radius: 4px; margin-bottom: 8px; }
+  .side input[type=search]:focus { outline: none; border-color: var(--accent); }
+  .side input[type=search]::placeholder { color: var(--outline); }
+  .side button { text-align: left; padding: 8px 12px; font-size: 13.5px; border-color: transparent; background: transparent; color: var(--dim); }
+  .side button:hover { color: var(--text); background: var(--panel); }
+  .side button[aria-selected="true"] { background: var(--panel-high); border-color: var(--line-strong); color: var(--text); font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--accent); }
+  .side button .qn { float: right; font-size: 11px; color: var(--accent); font-weight: 700; }
+  .side button.q-none { opacity: .4; }
+  .pages { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+  .pages h2 { margin-top: 10px; }
+  /* Narrow window: the menu folds into a wrapping row of pills above the page, the selected one filled amber. */
+  @media (max-width: 600px) {
+    .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .side { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
+    .side input[type=search] { margin-bottom: 2px; }
+    .side button { padding: 5px 11px; font-size: 12.5px; border-radius: 999px; border-color: var(--line-strong); }
+    .side button[aria-selected="true"] { box-shadow: none; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .side button .qn { float: none; margin-left: 6px; }
+    .pages { margin-top: 8px; }
+    .row { grid-template-columns: 120px 1fr 44px; }
+    .row.wide { grid-template-columns: 120px 1fr; }
+    .support-grid { grid-template-columns: 1fr; }
+  }
+  .tab-off, .q-off { display: none !important; }
+  /* While searching, every hit names the page it lives on. A ::before, not an element: generated content is not
+     textContent, so the page name never makes a group match a search on its own. */
+  html.searching .group[data-where]::before { content: attr(data-where); display: block; font-size: 10.5px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: -4px; }
+  .qempty { margin-top: 10px; color: var(--dim); font-size: 14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>SC FFB</h1>
   <p class="note">Star Citizen telemetry to force feedback on a <a href="https://subliminal.gg/mysetup#force-feedback" target="_blank" rel="noopener">MOZA AB6</a>. Saving restarts the engine with the new settings.</p>
-  <p class="note">The game's telemetry is off by default. To switch it on, run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code>
-    once in PowerShell, then restart the RSI Launcher. SC FFB only reads the feed and never changes this setting.</p>
+  <p class="note">The game's telemetry is off by default. How to switch it on is under <b>General &gt; Game</b>. SC FFB only reads the
+    feed and never changes the game's settings.</p>
   <p class="note">In MOZA Cockpit: base in Telemetry or Integrated mode, Spring 0, overall strength 100.</p>
 
+  <div class="shell">
+  <!-- Each .group below carries data-tab = the page it is drawn on; one without a data-tab is General. Page ids are
+       fixed keys, never labels, so renaming a page cannot break the page a player last had open. -->
+  <nav class="side" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
+    <input type="search" id="set-search" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
+    <button type="button" role="tab" data-tab="general">General</button>
+    <button type="button" role="tab" data-tab="stick">Your stick</button>
+    <button type="button" role="tab" data-tab="inputs">Flight inputs</button>
+    <button type="button" role="tab" data-tab="forces">Forces</button>
+    <button type="button" role="tab" data-tab="overlay">Stream overlay</button>
+    <button type="button" role="tab" data-tab="bases">Other bases</button>
+    <button type="button" role="tab" data-tab="about">About</button>
+  </nav>
+  <div class="pages" id="pages">
+  <div class="qempty" id="q-empty" hidden></div>
+
+  <section class="group">
   <h2>Overall</h2>
   <div class="row"><label for="master">Master</label><input type="range" id="master" min="0.05" max="1" step="0.05"><span class="val" id="master-val"></span>
     <small>Hard ceiling for every force. Start at 50% if you're unsure.</small></div>
+  </section>
 
+  <section class="group">
+  <h2>Game</h2>
+  <p class="note"><b>Star Citizen 5.0 and later:</b> in the game, open <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b> and scroll to the
+    end. Set <b>Game Telemetry</b> to <b>Yes</b>, click <b>Game Telemetry Passphrase</b> to copy it, and paste it below.
+    SC FFB doesn't need <b>Game Telemetry Actions</b> (it never sends anything to the game) or <b>Game Telemetry Debug Info</b>: leave them off.
+    If you click <b>Regenerate</b> in the game, paste the new passphrase here again.</p>
+  <p class="note"><b>Star Citizen 4.10:</b> run <code>setx GRPC_CLIENT_SERVER_ENABLED true</code> once in PowerShell, then restart the RSI
+    Launcher. 4.10 has no passphrase.</p>
+  <div class="row wide"><label for="passphrase">Telemetry passphrase</label>
+    <div class="inline"><input type="password" id="passphrase" style="flex:1" maxlength="128" autocomplete="off" spellcheck="false" placeholder="copied from the game's Game Telemetry Passphrase"><button id="show-pass">Show</button></div></div>
+  <div id="auth-msg" style="color:var(--accent);font-size:12.5px;min-height:1.4em"></div>
+  <div class="row wide"><label for="game-dir">Game folder</label>
+    <div class="inline"><input type="text" id="game-dir" style="flex:1" placeholder="C:\Program Files\Roberts Space Industries\StarCitizen\LIVE"><button id="browse">Browse</button></div></div>
+  </section>
+
+  <section class="group" data-tab="stick">
   <h2>Your stick</h2>
   <div class="row wide"><label for="stick-x">Stick left/right</label>
     <select id="stick-x"><option value="roll">Rolls the ship (sane people)</option><option value="yaw">Yaws the ship, twist rolls (insane people)</option></select></div>
@@ -73,18 +150,45 @@
       <div id="detect-msg"></div>
     </div></div>
   <p class="note">The joystick and buttons Star Citizen fires your guns with. Click a button above, then pull that trigger and hold it for a second. For fire all, pull it all the way in and hold.</p>
+  </section>
 
-  <h2>Game</h2>
-  <div class="row wide"><label for="game-dir">Game folder</label>
-    <div class="inline"><input type="text" id="game-dir" style="flex:1" placeholder="C:\Program Files\Roberts Space Industries\StarCitizen\LIVE"><button id="browse">Browse</button></div></div>
+  <section class="group" data-tab="inputs">
+  <h2>Flight inputs</h2>
+  <p class="note">The game tells SC FFB how hard a G pull is, not which way it goes. Your own inputs do: pulling back
+    pushes you into your seat (gray-out, blackout), pushing forward lifts you out of it (red-out), and a retro burn or
+    the space brake throws you forward. Click <b>Detect</b>, then move or press that input within 5 seconds. With
+    Joystick Gremlin, these are its virtual joysticks (vJoy 1 = virtual joystick 1); every button and axis counts.
+    Press a button and let go. For now SC FFB only reads these; they don't change any force yet.</p>
+  <p class="note">SC FFB sees: <b id="controllers">...</b>. Pick the devices Star Citizen flies by: with Joystick
+    Gremlin, that's its vJoy devices, not your real stick. Only if you fly a device directly and it isn't listed, add
+    SC FFB to HidHide's Applications list.</p>
+  <div id="flight-inputs"></div>
+  <div id="input-msg"></div>
+  </section>
 
+  <section class="group" data-tab="overlay">
+  <h2>Stream overlay</h2>
+  <p class="note">For streamers: a browser source that shows chat your stick moving and the forces SC FFB pushes into it
+    (jolts, spring, G load, a short event list). Off by default. When on, SC FFB serves it on your local network.
+    Windows may ask once to allow SC FFB on private networks. The overlay never shows your passphrase, name or location.</p>
+  <div class="row wide"><label for="overlay">Overlay</label>
+    <div class="inline"><input type="checkbox" id="overlay"> On, port <input type="number" id="overlay-port" min="1024" max="65535"></div></div>
+  <p class="note">In OBS, add a Browser source with this URL (about 420 x 520): <code id="overlay-url"></code></p>
+  </section>
+
+  <section class="group" data-tab="forces">
   <h2>Strength of each force</h2>
   <div id="strengths"></div>
+  </section>
+
+  <section class="group" data-tab="bases">
   <h2>Other force-feedback bases</h2>
   <p class="note">SC FFB drives the <a href="https://subliminal.gg/mysetup#force-feedback" target="_blank" rel="noopener">MOZA AB6</a> today. Support for other force-feedback bases (VIRPIL, FFBeast and other
     DirectInput bases) is coming. It's open source, so if you own one and want to help, contribute on
     <a href="https://github.com/Subs-Curated-Bindings/SC-FFB" target="_blank" rel="noopener">GitHub</a>.</p>
+  </section>
 
+  <section class="group" data-tab="about">
   <h2>Support and other projects</h2>
   <p class="note">SC FFB is free for everyone and supported by those who have the means. If it adds to your Star Citizen flying, here are the ways to back it:</p>
   <div class="support-grid">
@@ -108,19 +212,25 @@
 
   <p class="note" style="margin-top:18px">This app's source is public: view it on
     <a href="https://github.com/Subs-Curated-Bindings/SC-FFB" target="_blank" rel="noopener">GitHub</a>.</p>
+  </section>
   <!-- CIG Fan Kit compliance: the Made By The Community logo (unaltered, full opacity) + the required trademark notice
-       at >= 10pt, per the Star Citizen Fan Kit Guidelines. Same block as SC Overlay's settings. -->
+       at >= 10pt, per the Star Citizen Fan Kit Guidelines. Same block as SC Overlay's settings. Not a .group, so it
+       shows under every page, as in SC Overlay. -->
   <div class="fankit">
     <img src="made-by-community.png" alt="Made By The Community">
     <div>This is an unofficial Star Citizen fan tool, not affiliated with Cloud Imperium or MOZA.
       <strong style="color:var(--text)">Star Citizen®, Roberts Space Industries® and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC.</strong></div>
   </div>
+  </div><!-- /.pages -->
+  </div><!-- /.shell -->
 </main>
 <footer>
   <button class="primary" id="save">Save</button>
   <button id="log">Open log</button>
   <span id="saved"></span>
 </footer>
+<!-- settings-nav.js first: settings.js opens General through it as soon as the settings arrive -->
+<script src="settings-nav.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

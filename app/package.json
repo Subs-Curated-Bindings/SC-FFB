@@ -12,7 +12,8 @@
     "start": "electron .",
     "engine": "node engine/bridge.cjs",
     "icons": "node tools/make-icons.cjs",
-    "dist": "electron-builder --win --publish never"
+    "dist": "electron-builder --win --publish never",
+    "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.5",

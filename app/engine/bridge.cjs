@@ -19,6 +19,8 @@
 //   --damage-rough  rough running while the thruster / power / cooling warnings are on
 //   --fuel        low-fuel coughs, boost stuttering and running dry   --quantum  quantum travel entry / drone / exit
 //   --master      hard ceiling for every force
+//   --overlay     stream overlay: a page + live feed of the stick and its forces for OBS (port --overlay-port)
+//   --input-log   CSV of the pilot's learned inputs (pitch, thrust, brake, boost) + stick x/y at ~20 Hz (inputs.cjs)
 //
 // usage: node engine/bridge.cjs [flags] [--dry] [--fake] [--data <dir>]
 //   Stop with Ctrl+C or by killing it: forces end within 0.6 s.
@@ -36,7 +38,8 @@
 //   it, so that pull never existed. Pushes are constant forces on top of the spring.
 // - Menus: the game keeps re-sending the LAST flight frame byte-for-byte (Arena Commander menu, 2026-12-02: 1,359
 //   identical frames; the longest identical run while flying was 15). 3 s of identical frames = not flying.
-// - Nav mode: guns still report powered and ready, but shields are off. Shields off = nav = no gun effects.
+// - Nav mode: guns still report powered and ready, but shields are off. Nav = no gun effects (5.0 reports the master
+//   mode itself; 4.10 is read as shield generators off).
 // - Missile mode = every gun reports ready_to_fire false at once (the red button; 23:10:30 and 23:10:33). Damage only
 //   ever knocks out one gun at a time. In missile mode the trigger launches a missile, not the guns.
 // - Firing = the fire buttons on the joystick the game sees (Sub: Gremlin vJoy js2: 1 = group, 6 = all) +
@@ -53,6 +56,7 @@ const fs = require("fs");
 const path = require("path");
 
 const moza = require("./moza.cjs");
+const overlay = require("./overlay.cjs");
 const schema = require("./schema.cjs");
 const sdkFetch = require("./sdk_fetch.cjs");
 const telemetry = require("./telemetry.cjs");
@@ -61,6 +65,7 @@ const { Countermeasures } = require("./countermeasures.cjs");
 const { Damage } = require("./damage.cjs");
 const { Flight } = require("./flight.cjs");
 const { Guns, Trigger } = require("./guns.cjs");
+const { Inputs, InputLog, AXES } = require("./inputs.cjs");
 const { Systems } = require("./systems.cjs");
 const { random, pct } = require("./py.cjs");
 const { S } = telemetry;
@@ -79,11 +84,12 @@ const STRENGTHS = [
   ["flares", 0.5, "flare pops / chaff blast"],
   ["guns", 0.8, "gun buzz"], ["cannons", 0.5, "cannon kick"], ["buffet", 0.8, "atmosphere buffet"],
   ["landing", 0.6, "touchdown, gear, decoupled"], ["damage-rough", 0.6, "rough running when damaged / hot"],
-  ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"], ["master", 1.0, "hard ceiling"],
+  ["fuel", 0.6, "low fuel + boost running dry"], ["quantum", 0.7, "quantum travel"],
+  ["g-strain", 0.8, "heartbeat under sustained high G"], ["master", 1.0, "hard ceiling"],
 ];
 const RUNNING_ORDER = ["spring", "aero", "aero-damp", "g-load", "travel", "boost", "boost-rumble", "engine", "hum", "thrust",
   "hits", "missile", "crash", "missile_hit", "launch", "flares", "guns", "cannons", "buffet", "landing", "damage-rough",
-  "fuel", "quantum", "master"];
+  "fuel", "quantum", "g-strain", "master"];
 
 const dest = (flag) => flag.replace(/-/g, "_");
 
@@ -99,12 +105,27 @@ function parseArgs(argv) {
     "accel-min": { type: "float", def: 4.0, help: "m/s2 of speed change before any pull" },
     "invert-pull": { type: "flag", def: false, help: "swap the forward/back pull direction" },
     port: { type: "int", def: 2942, help: "the game's telemetry port" },
+    passphrase: { type: "str", def: "", help: "Star Citizen 5.0+: the Game Telemetry Passphrase from Options > Comms, FOIP, VR & Head Tracking" },
     "game-dir": { type: "str", def: null, help: "Star Citizen channel folder (default: the LIVE folder in the standard install path)" },
     data: { type: "str", def: REPO, help: "folder for settings.json, the schema cache, the MOZA SDK and the log (default: the repo root)" },
     settings: { type: "str", def: null, help: "settings file (any flag, by its name with - or _) (default: <data>/settings.json)" },
     dry: { type: "flag", def: false, help: "read telemetry and log decisions, send nothing to the base" },
     fake: { type: "flag", def: false, help: "test: log every base command instead of sending it" },
     log: { type: "str", def: null, help: "log file (tests write their own) (default: <data>/sc-ffb.log)" },
+    overlay: { type: "flag", def: false, help: "stream overlay: serve a page + live feed of the stick and its forces on the LAN, for an OBS browser source" },
+    "overlay-port": { type: "int", def: 2943, help: "stream overlay port" },
+    // the pilot's own inputs (Settings > Flight inputs, Detect): read and logged only, no force uses them yet
+    "pitch-device": { type: "str", def: "", help: "game controller of the stick's pitch axis, e.g. vjoy-1 (Joystick Gremlin's virtual joystick 1); empty = not set up" },
+    "pitch-axis": { type: "choice", choices: AXES, def: "y", help: "pitch axis" },
+    "pitch-invert": { type: "flag", def: false, help: "pitch reads negative when the stick is pulled back" },
+    "thrust-device": { type: "str", def: "", help: "game controller of the forward/back thrust axis (empty = not set up)" },
+    "thrust-axis": { type: "choice", choices: AXES, def: "z", help: "forward/back thrust axis" },
+    "thrust-invert": { type: "flag", def: false, help: "thrust reads negative for forward" },
+    "brake-device": { type: "str", def: "", help: "game controller of the space brake button (empty = not set up)" },
+    "brake-button": { type: "int", def: 1, help: "space brake button (1-128)" },
+    "boost-device": { type: "str", def: "", help: "game controller of the boost button (empty = not set up)" },
+    "boost-button": { type: "int", def: 1, help: "boost button (1-128)" },
+    "input-log": { type: "str", def: null, help: "write the learned inputs + stick x/y to this CSV at ~20 Hz (UTC HH:MM:SS.mmm)" },
   });
   const byFlag = {};
   for (const [name, s] of Object.entries(spec)) {
@@ -234,7 +255,7 @@ function run(argv, hooks = {}) {
   const args = parseArgs(argv);
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
-  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone;
+  let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null, inputs = null;
   const done = new Promise((r) => { resolveDone = r; });
 
   /** The one way out: stop-all on the base, SDK shut, logged. Safe to call twice and from a crash. */
@@ -243,6 +264,9 @@ function run(argv, hooks = {}) {
     stopped = true;
     telemetry.stop();
     if (loopTimer) clearTimeout(loopTimer);
+    if (feed) feed.close();
+    if (inputLog) inputLog.close();
+    if (inputs) inputs.close();
     try {
       if (out && out.fb) out.fb.close();
     } finally {
@@ -266,7 +290,7 @@ function run(argv, hooks = {}) {
       return;
     }
     telemetry.state.running = true;
-    telemetry.start(args.port);
+    telemetry.start(args.port, args.passphrase);
     let fb = null, fx = null;
     if (args.fake) {
       const { FakeBase } = require("./fakebase.cjs");
@@ -285,6 +309,9 @@ function run(argv, hooks = {}) {
       log(`MOZA SDK ${sdk.initialize()}`);
       [fb, fx] = openBase(sdk, args);
     }
+    // the stream overlay watches every command on its way to the base
+    const tap = (base, effects) => (args.overlay && base ? new overlay.Tap(base, effects, EFFECTS, args.master) : base);
+    fb = tap(fb, fx);
     log("bridge v0.7 running: " + RUNNING_ORDER.map((k) => `${k} ${pct(args[dest(k)])}`).join(", ")
       + (args.dry ? " (DRY RUN)" : ""));
     log(`stick: left/right flies ${args.stick_x}; fire buttons joystick ${args.fire_joy}, group ${args.fire_group_button}, all ${args.fire_all_button} (settings: ${args.settings})`);
@@ -293,6 +320,11 @@ function run(argv, hooks = {}) {
     const trigger = new Trigger(args.fire_joy);
     const flight = new Flight(args, out, trigger), guns = new Guns(args, out, trigger);
     const damage = new Damage(args, out), cms = new Countermeasures(args, out), systems = new Systems(args, out);
+    inputs = new Inputs(args);   // pitch / thrust / brake / boost: which way a G pull goes (not used by forces yet)
+    if (args.input_log) {
+      try { inputLog = new InputLog(args.input_log); } catch (e) { log(`input log: cannot write ${args.input_log} (${e.message})`); }
+    }
+    if (args.overlay) feed = overlay.serve(args.overlay_port, () => ({ out, trigger, flight, systems, args }));
     let lastShip = null, nextLook = 0.0, lastStatus = null;
 
     const tick = () => {
@@ -303,6 +335,7 @@ function run(argv, hooks = {}) {
         const now = now_();
         if (sdk && !out.fb && now >= nextLook) {
           [out.fb, out.fx] = openBase(sdk, args);
+          out.fb = tap(out.fb, out.fx);
           nextLook = now + 3.0;
         }
         const fresh = now - S.t < 0.5;
@@ -313,13 +346,15 @@ function run(argv, hooks = {}) {
         }
         flight.measure(now);
         guns.tick(now, live, flight.last_refresh);
+        inputs.tick(now);
+        if (inputLog) inputLog.tick(now, inputs, trigger);
         damage.tick(now, live, fresh);
         cms.tick(now, live);
         damage.warning(now);
         flight.tick(now, live, fresh);
         systems.tick(now, live, flight.ready);
         if (hooks.status) {
-          const s = { game: fresh, base: args.fake ? "fake" : args.dry ? "dry" : out.fb ? "connected" : "none", flying: flight.ready };
+          const s = { game: fresh, auth: telemetry.state.auth, base: args.fake ? "fake" : args.dry ? "dry" : out.fb ? "connected" : "none", flying: flight.ready };
           const key = JSON.stringify(s);
           if (key !== lastStatus) { lastStatus = key; hooks.status(s); }
         }
@@ -361,6 +396,27 @@ if (require.main === module) {
       process.exit(1);
     }
   });
-  if (port) port.on("message", (m) => { if (m.data && m.data.type === "stop") stop(); });
+  if (port) {
+    port.on("message", (m) => { if (m.data && m.data.type === "stop") stop(); });
+    // The app can die without sending "stop" (killed, crashed). Measured 2026-12-18 with Electron 43: a force-killed
+    // app takes its engine with it within 0.5 s, before any of this runs. In case it ever doesn't, an engine whose
+    // app is gone stops the base and exits instead of running on unseen: the port closing, or the app's process gone
+    // (checked every 2 s; a killed parent may never close the port).
+    const parent = process.ppid;
+    let orphan = false;
+    const orphaned = (why) => {
+      if (orphan) return;
+      orphan = true;
+      log(`the app is gone (${why}): stopping`);
+      stop();
+    };
+    log(`engine: process ${process.pid}, started by the app's process ${parent}`);
+    port.on("close", () => orphaned("its message port closed"));
+    const watch = setInterval(() => {
+      try { process.kill(parent, 0); } catch (e) { if (e.code === "ESRCH") orphaned(`process ${parent} ended`); }
+    }, 2000);
+    watch.unref();
+    ctl.done.then(() => clearInterval(watch));
+  }
   ctl.done.then(() => setImmediate(() => process.exit(0)));
 }
