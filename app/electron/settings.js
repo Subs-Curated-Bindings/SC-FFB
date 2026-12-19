@@ -58,6 +58,8 @@ async function load() {
   overlayUrl();
   $("auth-msg").textContent = auth === "missing" ? "Star Citizen asked for a passphrase: paste it here and Save."
     : auth === "wrong" ? "Star Citizen refused this passphrase. Copy it again from the game (did you click Regenerate?) and Save." : "";
+  // no passphrase, or the game refused it: that is why this window opened on its own, and it is typed in on General
+  if (auth || !values.passphrase) window.ffbNav.show("general");
 }
 
 function collect() {

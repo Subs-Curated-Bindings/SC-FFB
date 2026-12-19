@@ -147,7 +147,7 @@ function openSettings() {
     return;
   }
   settingsWin = new BrowserWindow({
-    width: 560, height: 820, title: "SC FFB settings", icon: path.join(ASSETS, "icon.png"),
+    width: 860, height: 820, title: "SC FFB settings", icon: path.join(ASSETS, "icon.png"),
     autoHideMenuBar: true, backgroundColor: "#0d0e0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

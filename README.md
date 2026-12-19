@@ -43,7 +43,7 @@ The stick stays limp until your ship powers up. Then:
 - **Star Citizen's telemetry switched on.** It's off by default.
   - **5.0 and later:** in the game, open **Options > Comms, FOIP, VR & Head Tracking** and scroll to the end. Set
     **Game Telemetry** to **Yes**. Click **Game Telemetry Passphrase** to copy it, and paste it into SC FFB's settings
-    under **Game**. Leave **Local Services Access** on **Local Only**. SC FFB doesn't need **Game Telemetry Actions**
+    under **General**. Leave **Local Services Access** on **Local Only**. SC FFB doesn't need **Game Telemetry Actions**
     (it never sends anything to the game) or **Game Telemetry Debug Info**. If you click **Regenerate** in the game,
     paste the new passphrase into SC FFB again: the tray says so when the game refuses the old one.
   - **LIVE 4.10:** run this once in PowerShell, then restart the RSI Launcher. 4.10 has no passphrase.
@@ -70,8 +70,9 @@ stick within 0.6 seconds, even if the app crashes.
 
 ## Settings
 
-Every force has its own strength, from off to full, in the settings window. **Master** is a hard ceiling over
-everything; start at 50% if you're unsure. Saving restarts the engine with the new settings. The installed app keeps
+The settings window has a menu on the left (General, Your stick, Flight inputs, Forces, Stream overlay, Other bases,
+About) and a search box over every page. Every force has its own strength, from off to full, under **Forces**.
+**Master** (under General) is a hard ceiling over everything; start at 50% if you're unsure. Saving restarts the engine with the new settings. The installed app keeps
 its settings, log and the MOZA SDK in `%APPDATA%\SC FFB`.
 
 ### Stream overlay
@@ -174,7 +175,8 @@ npm run dist
   `brake-button`, `boost-device`, `boost-button` (device `vjoy-1` etc., empty = not set up), set by the settings
   window's Detect. `node tools/hid-inputs.cjs` lists the game controllers SC FFB sees and prints what you move;
   `node tools/hid-inputs.cjs --detect button` (or `axis`) runs the settings window's Detect in the terminal.
-- `npm test` runs the unit tests in `app/test/` (Detect's choosing logic, with fake joysticks).
+- `npm test` runs the unit tests in `app/test/`: Detect's choosing logic, with fake joysticks, and the settings
+  window's menu, pages and search in a hidden Electron window (every setting saves unchanged whichever page is open).
 
 ## Your data
 
