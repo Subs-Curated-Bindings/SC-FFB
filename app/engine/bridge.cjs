@@ -262,6 +262,11 @@ const now_ = () => (performance.timeOrigin + performance.now()) / 1000;
  */
 function run(argv, hooks = {}) {
   const args = parseArgs(argv);
+  // A launcher (e.g. SC Telemetry Hub) can hand the passphrase over in the environment rather than on the command line,
+  // where other programs can read it. It beats settings.json; a --passphrase flag still beats it.
+  if (process.env.SC_TELEMETRY_PASSPHRASE && !argv.some((a) => a.split("=")[0] === "--passphrase")) {
+    args.passphrase = process.env.SC_TELEMETRY_PASSPHRASE;
+  }
   fs.mkdirSync(path.dirname(path.resolve(args.log)), { recursive: true });
   openLog(args.log);
   let out = null, sdk = null, stopped = false, loopTimer = null, resolveDone, feed = null, inputLog = null, inputs = null;

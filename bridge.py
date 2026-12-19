@@ -51,6 +51,7 @@ import json
 import os
 import random
 import signal
+import sys
 import time
 
 import moza
@@ -104,6 +105,10 @@ if os.path.exists(pre.settings):          # settings.json sets the defaults; fla
     with open(pre.settings, encoding="utf-8") as f:
         ap.set_defaults(**{k.replace("-", "_"): v for k, v in json.load(f).items() if not k.startswith("_")})
 args = ap.parse_args()
+# A launcher (e.g. SC Telemetry Hub) can hand the passphrase over in the environment rather than on the command line,
+# where other programs can read it. It beats settings.json; a --passphrase flag still beats it.
+if os.environ.get("SC_TELEMETRY_PASSPHRASE") and not any(a.split("=")[0] == "--passphrase" for a in sys.argv[1:]):
+    args.passphrase = os.environ["SC_TELEMETRY_PASSPHRASE"]
 
 open_log(args.log)
 
