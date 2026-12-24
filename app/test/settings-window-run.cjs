@@ -101,6 +101,18 @@ async function main() {
     edited.master === 0.35 && edited.spring === 0.77 && edited["stick-x"] === "roll" && edited["pitch-invert"] === false,
     `master ${edited.master}, spring ${edited.spring}, stick-x ${edited["stick-x"]}, pitch-invert ${edited["pitch-invert"]}`);
 
+  // The Curated Bindings MOZA preset fills all four inputs and yaw; Save sends exactly the pack's vJoy layout.
+  const moza = await js(`ffbNav.show('inputs'); ffbNav.search(''); document.getElementById('moza-preset').click();
+    document.getElementById('save').click();
+    new Promise((r) => setTimeout(() => r({ saved: window.__saved[window.__saved.length - 1],
+      found: ['pitch', 'thrust', 'brake', 'boost'].map((n) => document.getElementById(n + '-found').textContent) }), 20))`);
+  const want = { "stick-x": "yaw", "pitch-device": "vjoy-2", "pitch-axis": "y", "pitch-invert": false,
+    "thrust-device": "vjoy-1", "thrust-axis": "ry", "thrust-invert": true, "brake-device": "vjoy-1", "brake-button": 50,
+    "boost-device": "vjoy-1", "boost-button": 62, "boost-device-name": "vJoy 1" };
+  const off = Object.keys(want).filter((k) => moza.saved[k] !== want[k]);
+  ok("the Curated Bindings MOZA preset saves the pack's layout (vJoy 2 Y pitch, vJoy 1 Ry thrust, buttons 50 and 62, yaw)",
+    off.length === 0 && moza.saved.master === 0.35, `wrong: ${off.map((k) => `${k}=${moza.saved[k]}`).join(", ") || "none"}; shown: ${moza.found.join(" | ")}`);
+
   // ---- search ------------------------------------------------------------------------------------------------------
   let r = await js(`${shown} ${ownJs} ffbNav.show('forces'); ffbNav.search('passphrase');
     const g = [...document.querySelectorAll('#pages > .group')].filter(shown);

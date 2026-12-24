@@ -99,6 +99,9 @@ inputs say which way. Under **Flight inputs**, click **Detect** next to each one
 - **Forward thrust:** push your throttle (or strafe-forward axis) all the way forward.
 - **Space brake** and **Boost** (optional): press the button.
 
+Flying with the **Curated Bindings MOZA MTQ + MHG** pack? Click **Curated Bindings MOZA layout** instead: it fills in
+all four and sets your stick to yaw. Push the throttle forward to check its bar goes the right way, then Save.
+
 SC FFB takes the axis that moved most, or the first button pressed, on any game controller Windows sees. It reads
 every button and axis (vJoy has 128 buttons and 8 axes: X, Y, Z, Rx, Ry, Rz, Slider, Dial). With Joystick Gremlin
 and HidHide, those are the vJoy devices, the same ones the game sees, and **vJoy 1** is Gremlin's virtual joystick 1.

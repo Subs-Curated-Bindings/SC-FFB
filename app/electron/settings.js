@@ -215,6 +215,27 @@ $("browse").addEventListener("click", async () => {
   if (dir) $("game-dir").value = dir;
 });
 
+// What the Curated Bindings MOZA MTQ + MHG pack's Joystick Gremlin profile sends to vJoy (read from the pack,
+// 2026-12-24): grip on vJoy 2 (stick X = yaw, Y = pitch), throttle on vJoy 1 (Ry = forward thrust, button 50 = T-BRK
+// forward = space brake, button 62 = mini-stick press = boost). Thrust invert is a guess from Sub's own lever.
+const MOZA_PRESET = {
+  pitch: { device: "vjoy-2", name: "vJoy 2", axis: "y", invert: false },
+  thrust: { device: "vjoy-1", name: "vJoy 1", axis: "ry", invert: true },
+  brake: { device: "vjoy-1", name: "vJoy 1", button: 50 },
+  boost: { device: "vjoy-1", name: "vJoy 1", button: 62 },
+};
+$("moza-preset").addEventListener("click", () => {
+  for (const [name, p] of Object.entries(MOZA_PRESET)) {
+    if (!(name in learned)) continue;
+    const { invert, ...l } = p;
+    learned[name] = l;
+    if (invert !== undefined) $(`${name}-invert`).checked = invert;
+    showFound(name);
+  }
+  $("stick-x").value = "yaw";
+  $("input-msg").textContent = "Curated Bindings MOZA layout filled in. Check the throttle bar, then Save.";
+});
+
 for (const btn of document.querySelectorAll("[data-detect]")) {
   btn.addEventListener("click", async () => {
     const target = btn.dataset.detect;
