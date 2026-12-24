@@ -218,7 +218,9 @@ async function reader(port, passphrase) {
           // Sub's Vanguard, PTU 5.0.205: about -0.6% shield per hit; hull -0.03% to -2% per hit, destroyed near 60%.
           S.shield = v.shields != null ? num(v.shields.level) : null;
           S.faces = v.shields != null ? (v.shields.faces || []).map(num) : [];
-          S.hull = v.health != null ? num(v.health) : null;
+          // health is an optional float: protobufjs reads it as 0 when the game leaves it out (4.10, or 5.0 without
+          // it), which looked like a hull at 0% and switched 4.10 replays to 5.0 damage. Python uses HasField.
+          S.hull = Object.prototype.hasOwnProperty.call(v, "health") ? num(v.health) : null;
           const fs = sub(flight, "state");
           S.landed = bool(fs.is_landed);
           S.gear = num(fs.gear);
