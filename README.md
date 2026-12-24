@@ -35,7 +35,8 @@ The stick stays limp until your ship powers up. Then:
 
 - Windows 10 or 11, and a **[MOZA AB6](https://subliminal.gg/mysetup#force-feedback)** flight base. The AB9 is untested.
 - **MOZA Cockpit** running, with the base in **Telemetry** or **Integrated** mode. DirectInput mode ignores the
-  bridge.
+  bridge. Start Cockpit **before** SC FFB: if SC FFB finds the base while Cockpit is still starting, you feel nothing
+  until you restart SC FFB (tray > Stop, then Start).
 - In Cockpit, **Basic Settings**: Spring, Damper, Inertia and Friction at 0; Overall Force Feedback Intensity and Game
   Force Feedback Gain at 100. **Advanced Settings**: Adaptive Centering Compensation off (or Effect Strength 0).
   Cockpit's own effects are always on and add to the bridge's forces: at Spring 100 the bridge can barely move the
